@@ -1,0 +1,111 @@
+1
+00:00:00,000 --> 00:00:06,000
+Review desk helps a retail team identify recurring customer complaints.
+
+2
+00:00:06,000 --> 00:00:16,000
+DistilRoBERTa scores the review text. The chart counts one main topic per negative review.
+
+3
+00:00:16,000 --> 00:00:27,000
+Consider a customer who praises the product but reports a delivery delay.
+
+4
+00:00:27,000 --> 00:00:35,000
+The model predicts neutral with a score of 71.1%. The topic rules identify delivery.
+
+5
+00:00:35,000 --> 00:00:44,000
+“Longer than expected” triggers a warning because a mixed review can hide a complaint.
+
+6
+00:00:44,000 --> 00:00:51,000
+The review queue collects possible complaints, unscored text and scores below 70%.
+
+7
+00:00:51,000 --> 00:01:00,000
+A reviewer can inspect the wording before deciding how to respond.
+
+8
+00:01:00,000 --> 00:01:10,000
+For a batch, upload a CSV with one review column. Extra fields are ignored.
+
+9
+00:01:10,000 --> 00:01:20,000
+The sample contains 30 illustrative reviews. Processing stays on this computer.
+
+10
+00:01:20,000 --> 00:01:28,000
+Five of the eleven negative reviews concern delivery, the largest complaint category.
+
+11
+00:01:28,000 --> 00:01:38,000
+Open those five reviews and search for “package” to narrow the investigation.
+
+12
+00:01:38,000 --> 00:01:50,000
+Export the matching reviews with their sentiment, topic, warning and model name.
+
+13
+00:01:50,000 --> 00:01:59,000
+The retail training set contains 29,409 reviews. Three-star reviews are the smallest class.
+
+14
+00:01:59,000 --> 00:02:05,000
+One or two stars indicate negative sentiment, three neutral, and four or five positive.
+
+15
+00:02:05,000 --> 00:02:10,000
+The classifier sees the review text without the star column.
+
+16
+00:02:10,000 --> 00:02:17,000
+Switching models scores the same reviews again and updates the charts.
+
+17
+00:02:17,000 --> 00:02:25,000
+DeBERTa finds twelve negatives in the sample. DistilRoBERTa finds eleven.
+
+18
+00:02:25,000 --> 00:02:32,000
+These counts show disagreement. Accuracy requires a labeled test set.
+
+19
+00:02:32,000 --> 00:02:39,000
+We tested all models on 8,764 reviews from 127 companies excluded from training.
+
+20
+00:02:39,000 --> 00:02:46,000
+Accuracy rose from 73.94% for the SVM to 79.88% for DistilRoBERTa.
+
+21
+00:02:46,000 --> 00:02:52,000
+DeBERTa had the best macro F1, which gives each sentiment class equal weight.
+
+22
+00:02:52,000 --> 00:02:59,000
+DistilRoBERTa caught 118 more negative reviews than DeBERTa, so it is the default.
+
+23
+00:02:59,000 --> 00:03:07,000
+A separate Amazon sample compared the apparel baseline and multi-sector SVM.
+
+24
+00:03:07,000 --> 00:03:13,000
+The SVM reached 86.82% accuracy. This sample has fewer neutral reviews.
+
+25
+00:03:13,000 --> 00:03:20,000
+Both collections come from Trustpilot. The transformers were not tested on this sample.
+
+26
+00:03:20,000 --> 00:03:30,000
+Star ratings can conflict with the text. Review flagged comments before taking action.
+
+27
+00:03:30,000 --> 00:03:37,000
+A useful next test would use independently labeled feedback from another retailer.
+
+28
+00:03:37,000 --> 00:03:41,000
+Review desk   /   Customer Feedback Intelligence System

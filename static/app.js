@@ -9,6 +9,9 @@ const colors = {
   Unscored: "#8391a9"
 };
 const pageSize = 10;
+const selector = $("model");
+let activeModel = selector.value;
+const modelName = key => Array.from(selector.options).find(o => o.value === key).text;
 let batch = [],
   filtered = [],
   page = 0,
@@ -142,9 +145,9 @@ function exportCsv() {
     const safe = /^\s*[=+@\-\t\r]/.test(value) ? "'" + value : value;
     return '"' + safe.replaceAll('"', '""') + '"';
   }
-  const lines = filtered.map(r => [r.text, r.sentiment, r.category, String(r.score ?? ""), r.cues.join("; "), r.topics.slice(1).join("; "), r.review_reason]
+  const lines = filtered.map(r => [r.text, r.sentiment, r.category, String(r.score ?? ""), r.cues.join("; "), r.topics.slice(1).join("; "), r.review_reason, modelName(activeModel)]
     .map(quote).join(","));
-  lines.unshift("review,sentiment,category,model_score,category_matches,secondary_topics,review_reason");
+  lines.unshift("review,sentiment,category,model_score,category_matches,secondary_topics,review_reason,model");
   const link = node("a");
   link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], {
     type: "text/csv;charset=utf-8"
@@ -182,9 +185,14 @@ function detail(row, add) {
   if (row.topics.length > 1) $("reason").textContent += " Also mentions " + row.topics.slice(1).join(", ") + ".";
   $("caution").textContent = row.review_reason || "Check the original wording before taking action.";
   $("add").hidden = $("again").hidden = !add;
-  modal("detail", "Review details");
+  modal("detail", "Review details · " + modelName(activeModel));
 }
-$("about").onclick = () => modal("method", "Model performance");
+$("about").onclick = () => {
+  for (const row of document.querySelectorAll("#method tbody tr")) {
+    row.classList.toggle("winner", row.dataset.name === modelName(activeModel));
+  }
+  modal("method", "Model performance");
+};
 $("close").onclick = () => $("modal").close();
 $("again").onclick = $("single").onclick = () => form(true);
 $("bulk").onclick = () => form(false);
@@ -201,21 +209,36 @@ function setBatch(rows, name, skipped = 0, isSample = false) {
   overview();
   drill("", "", false);
 }
-async function analyze(data) {
+async function analyze(data, key = activeModel) {
+  data.set("model", key);
   const response = await fetch("/analyze", {
     method: "POST",
     body: data
   });
   const result = await response.json();
   if (!response.ok) throw Error(result.error);
+  if (result.model !== key) throw Error("The selected model did not return results.");
   return result;
+}
+function busy(state) {
+  for (const id of ["bulk", "single", "reset", "model", "submit"]) $(id).disabled = state;
+  $("entry").setAttribute("aria-busy", String(state));
+}
+function statusMessage(message, error = false) {
+  $("status").hidden = false;
+  $("status").classList.toggle("loading", !error);
+  $("status").textContent = message;
 }
 $("entry").onsubmit = async event => {
   event.preventDefault();
   const data = new FormData($("entry"));
-  $("submit").disabled = true;
+  const label = $("submit").textContent;
+  busy(true);
+  $("error").hidden = true;
+  $("submit").textContent = "Analyzing with " + modelName(activeModel) + "…";
   try {
     const result = await analyze(data);
+    if (!$("modal").open) return;
     if (data.has("review")) detail(result.rows[0], true);
     else {
       setBatch(result.rows, data.get("file").name, result.skipped);
@@ -225,23 +248,41 @@ $("entry").onsubmit = async event => {
     $("error").hidden = false;
     $("error").textContent = error.message;
   } finally {
-    $("submit").disabled = false;
+    $("submit").textContent = label;
+    busy(false);
   }
 };
-async function sample() {
-  $("bulk").disabled = $("single").disabled = $("reset").disabled = true;
+async function refreshBatch(key, restoreSample) {
+  busy(true);
+  statusMessage("Analyzing " + (restoreSample ? "the sample" : "this batch") + " with " + modelName(key) + "…");
   try {
-    const file = await fetch("/static/sample.csv");
     const data = new FormData();
-    data.append("file", await file.blob(), "sample.csv");
-    const result = await analyze(data);
-    setBatch(result.rows, "Sample data · " + result.rows.length + " reviews", 0, true);
+    if (restoreSample) {
+      const file = await fetch("/static/sample.csv");
+      if (!file.ok) throw Error("Could not load the sample file.");
+      data.append("file", await file.blob(), "sample.csv");
+    } else {
+      const lines = batch.map(r => '"' + r.text.replaceAll('"', '""') + '"');
+      data.append("file", new Blob(["review\n" + lines.join("\n")]), "batch.csv");
+    }
+    const result = await analyze(data, key);
+    activeModel = key;
+    if (restoreSample) {
+      setBatch(result.rows, "Sample data · " + result.rows.length + " reviews", 0, true);
+    } else {
+      batch = result.rows;
+      overview();
+      filter();
+      $("status").hidden = true;
+    }
   } catch (error) {
-    $("status").hidden = false;
-    $("status").textContent = "Could not analyze the sample. " + error.message;
+    selector.value = activeModel;
+    if (!batch.length) $("source").textContent = "No reviews loaded";
+    statusMessage(error.message, true);
   } finally {
-    $("bulk").disabled = $("single").disabled = $("reset").disabled = false;
+    busy(false);
   }
 }
-$("reset").onclick = sample;
-sample();
+selector.onchange = () => refreshBatch(selector.value, !batch.length);
+$("reset").onclick = () => refreshBatch(activeModel, true);
+refreshBatch(activeModel, true);

@@ -21,7 +21,13 @@
     <path fill="#87e6d0" d="M1 10Q1 2 9 2H27Q35 2 35 10V23Q35 30 27 30H13L5 35V29Q1 28 1 22Z"/>
     <path stroke="#102549" stroke-linecap="round" stroke-width="3" d="M10 15v4m5-9v13m6-10v7m5-5v3"/>
   </svg>Review desk</div>
-  <button class="plain" id="about">{{ icon('info') }}Model performance</button>
+  <div class="model-tools">
+    <label for="model">Sentiment model</label>
+    <select id="model" aria-label="Sentiment model">
+      {% for key in available %}<option value="{{ key }}">{{ names[key] }}</option>{% endfor %}
+    </select>
+    <button class="plain" id="about" aria-label="Model performance">{{ icon('info') }}<span>Model performance</span></button>
+  </div>
 </div></header>
 <main class="wrap">
   <div class="head">
@@ -91,18 +97,20 @@
     <div class="actions"><button id="again">Analyze another</button><button id="add" class="primary">Add to batch</button></div>
   </div>
   <div id="method" hidden>
-    {% set test=report.test[model] %}
     <h3>{{ "{:,}".format(report.counts.test.values()|sum) }} reviews · {{ report.companies.test }} unseen companies</h3>
-    <p>These results use a fixed test set from eight UK retail-related sectors. The sample on the dashboard is illustrative.</p>
+    <p>These recorded results use the same UK retail test set. The highlighted row is the active model. The sample on the dashboard is illustrative.</p>
     <div class="scroll"><table>
-      <thead><tr><th>Model</th><th>Accuracy</th><th>Macro F1</th></tr></thead>
-      <tbody>{% for name, values in report.test.items() %}
-        <tr {% if name == model %}class="winner"{% endif %}><td>{{ name }}</td>
+      <thead><tr><th>Model</th><th>Accuracy</th><th>Macro F1</th><th>Negative recall</th></tr></thead>
+      <tbody>{% for name, values in report.test.items()|reverse %}
+        <tr data-name="{{ name }}"><td>{{ name }}</td>
         <td>{{ "%.2f"|format(values.accuracy*100) }}%</td>
-        <td>{{ "%.3f"|format(values["macro avg"]["f1-score"]) }}</td></tr>
+        <td>{{ "%.4f"|format(values["macro avg"]["f1-score"]) }}</td>
+        <td>{{ "%.1f"|format(values.Negative.recall*100) }}%</td></tr>
       {% endfor %}</tbody>
     </table></div>
-    <p><strong>{{ model }}</strong> won on validation macro F1, which weights all three classes equally. It identified {{ "%.1f"|format(test.Negative.recall*100) }}% of negative reviews and {{ "%.1f"|format(test.Neutral.recall*100) }}% of neutral ones.</p>
+    <p>DistilRoBERTa caught 118 more negative reviews than DeBERTa. DeBERTa identified 124 more neutral reviews. Macro F1 gives all three classes equal weight.</p>
+    <p>Switching models reanalyzes this batch locally. Transformers use up to 192 tokens per review. Only installed models appear in the selector.</p>
+    {% if available|length == 1 %}<p>To enable transformers, follow the model setup in the project README and restart the app.</p>{% endif %}
     <p>Ratings supply the labels. One or two stars mean negative, three neutral, and four or five positive. Text alone drives prediction. A three-star review can still contain a complaint.</p>
     <p>Keyword rules identify primary and secondary topics. The chart counts each negative review once. Scores are estimates and can be wrong.</p>
   </div>

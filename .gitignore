@@ -1,5 +1,6 @@
 .venv/
 .work/
+Submission/
 data/
 runs/
 __pycache__/

@@ -153,6 +153,46 @@ aside {
   color: #deecff
 }
 
+.model-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #deecff;
+  font-size: 14px
+}
+
+#model {
+  background: #1e385d;
+  border-color: #4b678c;
+  color: white;
+  font-weight: 600;
+  padding: 8px 10px;
+  max-width: none
+}
+
+#status.loading {
+  background: #e5edff;
+  color: #1d429d
+}
+
+dialog:has(#method:not([hidden])) {
+  width: min(680px, 94vw)
+}
+
+@media(max-width:740px) {
+  .model-tools label, #about span { display: none }
+  .model-tools { gap: 5px }
+  #model { max-width: 42vw }
+  #about { padding: 6px }
+}
+
+@media(max-width:440px) {
+  .nav .brand { font-size: 16px; gap: 5px }
+  .nav .brand svg { width: 24px }
+  .nav { gap: 4px }
+  #model { max-width: 40vw; padding: 7px 4px; font-size: 12px }
+}
+
 .head {
   margin: 30px 0 24px
 }
