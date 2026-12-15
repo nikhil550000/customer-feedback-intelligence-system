@@ -1,0 +1,214 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const categories = Array.from($("category").options).slice(1).map(o => o.value);
+const colors = {Positive:"var(--green)", Neutral:"var(--gold)", Negative:"var(--red)", Unscored:"#8391a9"};
+const pageSize = 10;
+let batch = [], filtered = [], page = 0, selection;
+const percent = x => (100 * x).toFixed(1) + "%";
+const score = row => row.score === null ? "—" : percent(row.score);
+function node(tag, text, className) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+function badge(row) {
+  return node("span", row.sentiment, "badge " + row.sentiment);
+}
+
+function overview() {
+  $("total").textContent = batch.length.toLocaleString("en-US");
+  $("legend").replaceChildren();
+  let offset = 0;
+  const segments = [];
+  for (const [label, color] of Object.entries(colors)) {
+    const n = batch.filter(r => r.sentiment === label).length;
+    if (!n && label === "Unscored") continue;
+    const portion = n / batch.length;
+    if (n) {
+      const gap = Math.min(.003, portion / 4, (1 - portion) / 4);
+      segments.push(color + " " + offset + "turn " + (offset + portion - gap) + "turn",
+                    "white " + (offset + portion - gap) + "turn " + (offset + portion) + "turn");
+      offset += portion;
+    }
+    const button = node("button");
+    const dot = node("i");
+    dot.style.background = color;
+    button.append(dot, label, node("b", n), node("span", percent(portion)));
+    button.onclick = () => drill(label);
+    $("legend").append(button);
+  }
+  $("ring").style.background = "conic-gradient(" + segments.join(",") + ")";
+
+  const negative = batch.filter(r => r.sentiment === "Negative");
+  $("negatives").textContent = negative.length + " total";
+  $("bars").replaceChildren();
+  const ranked = categories.map(name => [name, negative.filter(r => r.category === name).length])
+    .sort((a, b) => b[1] - a[1]);
+  const [leader, top] = ranked[0];
+  for (const [name, n] of ranked) {
+    const button = node("button");
+    const track = node("span", undefined, "track");
+    const fill = node("span");
+    fill.style.width = percent(n / (top || 1));
+    track.append(fill);
+    button.append(name, track, node("b", n));
+    button.onclick = () => drill("Negative", name);
+    $("bars").append(button);
+  }
+  const ties = ranked.filter(([, n]) => n === top).length;
+  $("summary").textContent = !top ? "No negative reviews in this batch."
+    : ties > 1 ? ties + " categories share the lead with " + top + " negative reviews each."
+    : leader + " accounts for " + top + " of " + negative.length +
+      " negative reviews (" + percent(top / negative.length) + ").";
+  $("drill").hidden = !top;
+  $("drill").onclick = () => drill("Negative", ties === 1 ? leader : "");
+}
+
+function drill(sentiment = "", category = "", scroll = true) {
+  $("query").value = "";
+  $("sentiment").value = sentiment;
+  $("category").value = category;
+  filter();
+  if (scroll) document.querySelector(".reviews").scrollIntoView({behavior:"smooth"});
+}
+
+function filter() {
+  const search = $("query").value.trim().toLowerCase();
+  filtered = batch.filter(r => (!$("sentiment").value || r.sentiment === $("sentiment").value)
+    && (!$("category").value || r.category === $("category").value)
+    && r.text.toLowerCase().includes(search));
+  page = 0;
+  table();
+}
+
+function table() {
+  const start = page * pageSize;
+  const visible = filtered.slice(start, start + pageSize);
+  $("rows").replaceChildren();
+  $("count").textContent = filtered.length;
+  for (const row of visible) {
+    const tr = node("tr");
+    const text = node("button", row.text, "plain");
+    text.onclick = () => detail(row, false);
+    const td = node("td"), label = node("td");
+    td.append(text);
+    label.append(badge(row));
+    const low = row.score !== null && row.score < .5;
+    tr.append(td, label, node("td", row.category), node("td", score(row) + (low ? " ⚑" : ""), low ? "low" : ""));
+    $("rows").append(tr);
+  }
+  $("range").textContent = visible.length ?
+    (start + 1) + "–" + (start + visible.length) + " of " + filtered.length : "No matching reviews";
+  $("prev").disabled = !page;
+  $("next").disabled = start + pageSize >= filtered.length;
+  $("export").disabled = !filtered.length;
+}
+for (const field of ["query","sentiment","category"]) $(field).oninput = filter;
+$("clear").onclick = () => drill("", "", false);
+$("prev").onclick = () => { page--; table(); };
+$("next").onclick = () => { page++; table(); };
+
+function exportCsv() {
+  function quote(value) {
+    // Guard against spreadsheet formula interpretation, including leading spaces.
+    const safe = /^\s*[=+@\-\t\r]/.test(value) ? "'" + value : value;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }
+  const lines = filtered.map(r => [r.text, r.sentiment, r.category, String(r.score ?? ""), r.cues.join("; ")]
+    .map(quote).join(","));
+  lines.unshift("review,sentiment,category,model_score,category_matches");
+  const link = node("a");
+  link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"}));
+  link.download = "review-results.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$("export").onclick = exportCsv;
+
+function modal(panel, title) {
+  for (const id of ["entry","detail","method"]) $(id).hidden = panel !== id;
+  $("title").textContent = title;
+  $("error").hidden = true;
+  if (!$("modal").open) $("modal").showModal();
+}
+function form(single) {
+  $("entry").reset();
+  $("one").hidden = $("review").disabled = !single;
+  $("many").hidden = $("file").disabled = single;
+  $("review").required = single;
+  $("file").required = !single;
+  $("submit").textContent = single ? "Analyze review" : "Import and analyze";
+  modal("entry", single ? "Analyze a review" : "Import reviews");
+  if (single) $("review").focus();
+}
+function detail(row, add) {
+  selection = row;
+  $("quote").textContent = row.text;
+  $("prediction").replaceChildren(badge(row), "  " + row.category + " · " + score(row));
+  $("reason").textContent = row.cues.length ? "Category matches “" + row.cues.join("”, “") + "”." :
+    "No category keywords matched.";
+  $("caution").textContent = row.score === null ? "No known words. Try a longer English review." :
+    (row.score < .5 ? "Low score. Check the wording manually. " : "") + "The model score is uncalibrated.";
+  $("add").hidden = $("again").hidden = !add;
+  modal("detail", "Review details");
+}
+$("about").onclick = () => modal("method", "Model details");
+$("close").onclick = () => $("modal").close();
+$("again").onclick = $("single").onclick = () => form(true);
+$("bulk").onclick = () => form(false);
+$("add").onclick = () => {
+  setBatch([selection, ...batch], "Edited batch");
+  $("modal").close();
+};
+
+function setBatch(rows, name, skipped = 0, isSample = false) {
+  batch = rows;
+  $("source").textContent = name + (skipped ? " · " + skipped + " blank skipped" : "");
+  $("reset").hidden = isSample;
+  $("status").hidden = true;
+  overview();
+  drill("", "", false);
+}
+async function analyze(data) {
+  const response = await fetch("/analyze", {method:"POST", body:data});
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error);
+  return result;
+}
+$("entry").onsubmit = async event => {
+  event.preventDefault();
+  const data = new FormData($("entry"));
+  $("submit").disabled = true;
+  try {
+    const result = await analyze(data);
+    if (data.has("review")) detail(result.rows[0], true);
+    else {
+      setBatch(result.rows, data.get("file").name, result.skipped);
+      $("modal").close();
+    }
+  } catch (error) {
+    $("error").hidden = false;
+    $("error").textContent = error.message;
+  } finally {
+    $("submit").disabled = false;
+  }
+};
+async function sample() {
+  $("bulk").disabled = $("single").disabled = $("reset").disabled = true;
+  try {
+    const file = await fetch("/static/sample.csv");
+    const data = new FormData();
+    data.append("file", await file.blob(), "sample.csv");
+    const result = await analyze(data);
+    setBatch(result.rows, "Sample data · " + result.rows.length + " reviews", 0, true);
+  } catch (error) {
+    $("status").hidden = false;
+    $("status").textContent = "Could not analyze the sample. " + error.message;
+  } finally {
+    $("bulk").disabled = $("single").disabled = $("reset").disabled = false;
+  }
+}
+$("reset").onclick = sample;
+sample();

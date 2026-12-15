@@ -1,0 +1,23 @@
+row,expected,predicted,match
+12230,Returns and refunds,Product quality,False
+8612,Returns and refunds,Returns and refunds,True
+17837,Returns and refunds,Returns and refunds,True
+23229,Returns and refunds,Returns and refunds,True
+1376,Product quality,Product quality,True
+7264,Product quality,Product quality,True
+8952,Delivery and logistics,Delivery and logistics,True
+10460,Product quality,Delivery and logistics,False
+21436,Product quality,Delivery and logistics,False
+10753,Pricing,Pricing,True
+845,Pricing,Pricing,True
+21691,Pricing,Pricing,True
+7785,Product quality,Product quality,True
+15653,Product quality,Product quality,True
+13399,Product quality,Product quality,True
+8742,Other,Other,True
+4274,Other,Other,True
+2978,Other,Other,True
+18391,Customer service,Product quality,False
+2579,Product quality,Customer service,False
+18069,Customer service,Customer service,True
+19829,Customer service,Customer service,True
