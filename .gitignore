@@ -1,6 +1,7 @@
 .venv/
 .work/
 data/
+runs/
 __pycache__/
 *.py[cod]
 .env*
