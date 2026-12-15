@@ -2,7 +2,7 @@
 
 **Review desk** helps a retail team decide which customer complaints to investigate. It combines local sentiment classification, six explainable business categories and a review queue for uncertain or mixed feedback.
 
-[Captioned silent demo · 3:41](https://github.com/nikhil550000/customer-feedback-intelligence-system/raw/refs/heads/main/docs/demo.mp4) · [Speaking guide](docs/demo-script.md) · [Technical report (PDF)](docs/technical-report.pdf) · [Report in Markdown](docs/technical-report.md) · [Evaluation JSON](results/evaluation.json)
+[Project demo](https://github.com/nikhil550000/customer-feedback-intelligence-system/raw/refs/heads/main/docs/demo.mp4) · [Technical report (PDF)](docs/technical-report.pdf) · [Report in Markdown](docs/technical-report.md) · [Evaluation JSON](results/evaluation.json)
 
 ![Dashboard with illustrative feedback, complaint breakdown and review queue](docs/dashboard.png)
 
@@ -107,4 +107,4 @@ Topic rules matched the primary reference topic on 27 of 36 short reviews in a [
 
 ## Development disclosure
 
-The project follows Vidhya Assignment 2, including the mixed delivery example. The student selected the project, requested a broader dataset, directed the transformer comparison, and chose a self-narrated presentation format. AI assistance was used for architecture, implementation, data analysis, testing, documentation and preparation of the silent recording. Metrics come from executed experiments. The report lists the open-source libraries and data references.
+I chose the project and directed the model comparison. I used AI to help plan, code, test and document the system.

@@ -164,4 +164,6 @@ No official labels exist for the requested business topics. Whole-word and phras
 
 ### References and development disclosure
 
-The assignment brief defines the task and supplies the delivery example. Source datasets are linked above. Libraries include [scikit-learn](https://scikit-learn.org/stable/), [SciPy](https://scipy.org/), [pandas](https://pandas.pydata.org/), [NumPy](https://numpy.org/), [Matplotlib](https://matplotlib.org/) and [Flask](https://flask.palletsprojects.com/). The student selected the project, requested stronger data and evaluation, and directed the comparison of DistilRoBERTa and DeBERTa. AI assistance supported architecture, implementation, experiments, documentation and preparation of the silent demo. The student chose to record the explanation personally.
+The assignment brief defines the task and supplies the delivery example. Source datasets are linked above. Libraries include [scikit-learn](https://scikit-learn.org/stable/), [SciPy](https://scipy.org/), [pandas](https://pandas.pydata.org/), [NumPy](https://numpy.org/), [Matplotlib](https://matplotlib.org/) and [Flask](https://flask.palletsprojects.com/).
+
+I chose the project and directed the model comparison. I used AI to help plan, code, test and document the system.
