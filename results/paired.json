@@ -1,0 +1,58 @@
+{
+  "rows": 8764,
+  "companies": 127,
+  "both_correct": 6596,
+  "distilroberta_only_correct": 405,
+  "deberta_only_correct": 402,
+  "both_wrong": 1361,
+  "different_predictions": 861,
+  "matrices": [
+    [
+      [
+        2316,
+        578,
+        62
+      ],
+      [
+        376,
+        838,
+        273
+      ],
+      [
+        48,
+        426,
+        3847
+      ]
+    ],
+    [
+      [
+        2198,
+        704,
+        54
+      ],
+      [
+        300,
+        962,
+        225
+      ],
+      [
+        33,
+        450,
+        3838
+      ]
+    ]
+  ],
+  "bootstrap": {
+    "seed": 42,
+    "resamples": 5000,
+    "unit": "company",
+    "deberta_minus_distilroberta_accuracy_95": [
+      -0.0073665993488709865,
+      0.006328476387933498
+    ],
+    "deberta_minus_distilroberta_macro_f1_95": [
+      -0.0005150910190977825,
+      0.015835883821083516
+    ]
+  }
+}

@@ -8,10 +8,12 @@ from feedback.sentiment import LABELS, ROOT
 
 
 class ComparisonTests(unittest.TestCase):
+    model = "distilroberta"
+
     @classmethod
     def setUpClass(cls):
         results = ROOT / "results"
-        cls.run_report = json.loads((results / "distilroberta.json").read_text())
+        cls.run_report = json.loads((results / f"{cls.model}.json").read_text())
         cls.original = json.loads((results / "evaluation.json").read_text())
 
     def test_same_baseline_and_class_counts(self):
@@ -60,3 +62,45 @@ class ComparisonTests(unittest.TestCase):
         )
         for key in ("epoch", "neutral_offset"):
             self.assertEqual(self.run_report["selected"][key], best[key])
+
+
+class DebertaTests(ComparisonTests):
+    model = "deberta"
+
+    def test_paired_replay_matches_both_runs(self):
+        results = ROOT / "results"
+        paired = json.loads((results / "paired.json").read_text())
+        first = json.loads((results / "distilroberta.json").read_text())
+        second = self.run_report
+        for key in (
+            "seed",
+            "train_rows",
+            "validation_rows",
+            "batch_size",
+            "fingerprint",
+        ):
+            self.assertEqual(first[key], second[key])
+        self.assertEqual(
+            first["selected"]["max_length"], second["selected"]["max_length"]
+        )
+        self.assertEqual(paired["rows"], first["rows"])
+        self.assertEqual(paired["companies"], 127)
+        only = 0
+        for matrix, report, name in zip(
+            paired["matrices"],
+            (first, second),
+            ("distilroberta", "deberta"),
+            strict=True,
+        ):
+            self.assertEqual(matrix, report["transformer"]["matrix"])
+            correct = sum(row[i] for i, row in enumerate(matrix))
+            wins = paired[f"{name}_only_correct"]
+            self.assertEqual(correct, paired["both_correct"] + wins)
+            only += wins
+        self.assertEqual(
+            only + paired["both_correct"] + paired["both_wrong"], paired["rows"]
+        )
+        self.assertLessEqual(only, paired["different_predictions"])
+        self.assertLessEqual(
+            paired["different_predictions"], only + paired["both_wrong"]
+        )

@@ -1,28 +1,46 @@
-# DistilRoBERTa vs the dashboard SVM
+# Choosing a retail sentiment classifier
 
-DistilRoBERTa classified **7,001 of 8,764** held-out reviews correctly. The SVM classified 6,480 correctly. That is 521 additional correct predictions, **5.94 percentage points** higher accuracy and **22.8% fewer errors** on the same test set.
+DistilRoBERTa classified **7,001 of 8,764** reviews correctly. DeBERTa-v3-small classified **6,998** correctly. Both improved on the dashboard SVM's 6,480. The practical difference is which reviews reach the complaint queue.
 
-[Recorded metrics](../results/distilroberta.json) · [Training script](../finetune.py) · [Run in Colab](https://colab.research.google.com/github/nikhil550000/customer-feedback-intelligence-system/blob/main/retail_finetuning.ipynb)
+| Held-out metric | Dashboard SVM | DistilRoBERTa | DeBERTa-v3-small |
+| --- | ---: | ---: | ---: |
+| Accuracy | 73.94% | **79.88%** | 79.85% |
+| Macro F1 | 0.6843 | 0.7405 | **0.7483** |
+| Negative F1 | 0.7516 | **0.8132** | 0.8012 |
+| Neutral F1 | 0.4395 | 0.5035 | **0.5340** |
+| Positive F1 | 0.8618 | 0.9049 | **0.9097** |
+| Negative precision | 78.98% | 84.53% | **86.84%** |
+| Negative recall | 71.68% | **78.35%** | 74.36% |
 
-## Results on 127 unseen companies
+**If missing complaints is costly**, DistilRoBERTa found 2,316 of 2,956 one- and two-star reviews. It caught 197 more than the dashboard SVM and 118 more than DeBERTa.
 
-| Metric | Multi-sector SVM | DistilRoBERTa |
+**If staff time is scarce**, DeBERTa sent 333 false complaint alerts, compared with 424 for DistilRoBERTa and 564 for the SVM. DeBERTa also recognized 962 of the 1,487 three-star reviews. Its neutral precision was only 45.46%, so reviewers should inspect the text before acting. The rating is a proxy for sentiment and can hide mixed feedback.
+
+## How close were the models?
+
+We reloaded both transformer checkpoints and reproduced their confusion matrices on the same reviews. The models agreed on 7,903 predictions and disagreed on 861.
+
+| Outcome on a review | Count |
+| --- | ---: |
+| Both correct | 6,596 |
+| Only DistilRoBERTa correct | 405 |
+| Only DeBERTa correct | 402 |
+| Both wrong | 1,361 |
+
+The [paired analysis](../compare_encoders.py) resampled 127 test companies with replacement 5,000 times, keeping each company's reviews together and using the same draw for both models. The table reports DeBERTa minus DistilRoBERTa and the 2.5th and 97.5th percentiles.
+
+| Difference | Observed | 95% bootstrap interval |
 | --- | ---: | ---: |
-| Accuracy | 73.94% | **79.88%** |
-| Macro F1 | 0.6843 | **0.7405** |
-| Negative F1 | 0.7516 | **0.8132** |
-| Neutral F1 | 0.4395 | **0.5035** |
-| Positive F1 | 0.8618 | **0.9049** |
-| Negative precision | 78.98% | **84.53%** |
-| Negative recall | 71.68% | **78.35%** |
+| Accuracy in percentage points | −0.034 | −0.737 to +0.633 |
+| Macro F1 | +0.0078 | −0.0005 to +0.0158 |
 
-**Business impact.** Among 2,956 one- and two-star reviews, DistilRoBERTa identified 2,316, compared with 2,119 for the SVM. It also reduced false negative-sentiment alerts from 564 to 424. Of the 1,487 three-star reviews, it identified 838 and missed 649. Mixed feedback still needs human review.
+Both intervals include zero. This test provides no clear overall winner. It covers variation across companies for one training seed. Training randomness and changes of platform remain unmeasured.
 
-**Where they disagree.** DistilRoBERTa was correct on 1,065 reviews that the SVM missed. The SVM was correct on 544 that DistilRoBERTa missed. Both were right on 5,936 and both missed 1,219.
+[DistilRoBERTa results](../results/distilroberta.json) · [DeBERTa results](../results/deberta.json) · [Paired results](../results/paired.json)
 
 ## Confusion matrices
 
-Each cell gives the number of reviews. The rows use the star-derived reference label. The columns show the model prediction.
+Rows give the star-derived reference label. Columns give the prediction.
 
 | Model | Reference | Negative | Neutral | Positive |
 | --- | --- | ---: | ---: | ---: |
@@ -32,23 +50,39 @@ Each cell gives the number of reviews. The rows use the star-derived reference l
 | DistilRoBERTa | Negative | 2,316 | 578 | 62 |
 | DistilRoBERTa | Neutral | 376 | 838 | 273 |
 | DistilRoBERTa | Positive | 48 | 426 | 3,847 |
+| DeBERTa | Negative | 2,198 | 704 | 54 |
+| DeBERTa | Neutral | 300 | 962 | 225 |
+| DeBERTa | Positive | 33 | 450 | 3,838 |
 
-## How the experiment worked
+## Controlled experiment
 
-The Colab run used a T4 GPU, the [DistilRoBERTa base checkpoint](https://huggingface.co/distilbert/distilroberta-base/tree/fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b) and [training code at a991f66](https://github.com/nikhil550000/customer-feedback-intelligence-system/blob/a991f66/finetune.py). All encoder layers and the classification head were trained. Settings were batch size 32, a maximum of 192 tokens, AdamW with a peak learning rate of 0.00002, linear warmup and decay, mixed precision and seed 42.
+Both runs used the [Trustpilot UK retail split](technical-report.md) with 29,409 training reviews from 403 companies, 7,110 validation reviews from 101 other companies and 8,764 test reviews from 127 further companies. The training script checks split fingerprints and reproduces the [frozen SVM matrix](../results/evaluation.json). The dashboard SVM had 106,694 training reviews across multiple sectors. A retail-only SVM trained on the same 29,409 reviews reached 73.40% accuracy and 0.6740 macro F1.
 
-The [Trustpilot UK retail split](technical-report.md) supplied 29,409 training reviews from 403 companies and 7,110 validation reviews from 101 other companies. The dashboard SVM had 106,694 training reviews including additional sectors. The two systems share the test set, but differ in training data as well as model architecture. The retail-only SVM trained on the same 29,409 reviews scored 73.40% accuracy and 0.6740 macro F1.
+We fine-tuned all layers and the classification head on a Colab T4. Both runs used batch size 32, a 192-token limit, AdamW with a peak learning rate of 0.00002, linear warmup and decay, mixed precision and seed 42. Each model used its own tokenizer, so the same token limit can cover different amounts of text.
 
-| Epoch | Validation accuracy | Validation macro F1 | Neutral logit adjustment |
-| --- | ---: | ---: | ---: |
-| 1 | 78.44% | 0.7251 | +0.30 |
-| **2** | **79.18%** | **0.7365** | **+0.75** |
-| 3 | 79.14% | 0.7350 | +0.45 |
+| Model | Epoch | Validation accuracy | Validation macro F1 | Neutral logit offset |
+| --- | ---: | ---: | ---: | ---: |
+| DistilRoBERTa | 1 | 78.44% | 0.7251 | +0.30 |
+| DistilRoBERTa | **2** | **79.18%** | **0.7365** | +0.75 |
+| DistilRoBERTa | 3 | 79.14% | 0.7350 | +0.45 |
+| DeBERTa | 1 | 79.28% | 0.7382 | +0.60 |
+| DeBERTa | 2 | 78.90% | 0.7405 | +0.90 |
+| DeBERTa | **3** | **79.02%** | **0.7445** | +0.90 |
 
-Validation macro F1 selected epoch 2. The neutral offset was selected on validation, then a temperature of 1.2 minimized validation log loss over the candidate temperatures. The training script checks all split fingerprints and confirms the frozen SVM confusion matrix matches its [published evaluation](../results/evaluation.json). It scores the selected checkpoint on the retail test only after model selection.
+Validation macro F1 selected the epoch and neutral adjustment. Validation log loss selected the temperature, 1.2 for DistilRoBERTa and 1.5 for DeBERTa. The script evaluated the chosen checkpoint on the test split after selection. The recorded training times were 238 and 436 seconds respectively. These times do not measure inference speed.
 
-## Reproducing and interpreting the run
+## Reproduce the comparison
 
-Run all cells in the linked notebook with a GPU. It downloads the public dataset and base weights, trains the model, and exports the comparison JSON and a checkpoint ZIP. To run the same experiment from a local Python environment with GPU-enabled PyTorch, install `requirements-transformer.txt` and run `python finetune.py --mode retail --batch-size 32`. Outputs go to `runs/retail/`. The large checkpoint is excluded from Git. GPU results can vary between runs.
+Open the [Colab notebook](https://colab.research.google.com/github/nikhil550000/customer-feedback-intelligence-system/blob/main/retail_finetuning.ipynb) on a GPU. Run all cells with `distilroberta`, then choose `deberta` and run all cells again in the same runtime. Keep the exported archives before disconnecting. Large weights are excluded from Git.
 
-**Scope.** These results measure agreement with ratings on the existing retail benchmark. The separate Amazon numbers in the original report apply to the earlier models only. Topic routing and the dashboard's review flags were not part of this experiment. The dashboard continues to use the bundled SVM for offline inference. DistilRoBERTa is the stronger candidate for sentiment quality. Measure CPU latency and revisit the flag threshold before switching the application.
+Alternatively, in a Python environment with GPU-enabled PyTorch and the dependencies in `requirements-transformer.txt`, run the following commands from the project root.
+
+```sh
+python finetune.py --model distilroberta --mode retail --batch-size 32
+python finetune.py --model deberta --mode retail --batch-size 32
+python compare_encoders.py
+```
+
+The runs live in `runs/retail/` and `runs/deberta-retail/`. Replay checks the saved settings and matrices before writing `runs/deberta-retail/paired.json`. GPU and library differences can change predictions. The recorded runs used [DistilRoBERTa weights](https://huggingface.co/distilbert/distilroberta-base/tree/fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b) with [training code a991f66](https://github.com/nikhil550000/customer-feedback-intelligence-system/blob/a991f66/finetune.py) and [DeBERTa weights](https://huggingface.co/microsoft/deberta-v3-small/tree/a36c739020e01763fe789b4b85e2df55d6180012) with [training code 0741f5d](https://github.com/nikhil550000/customer-feedback-intelligence-system/blob/0741f5d/finetune.py).
+
+The dashboard still uses the offline SVM. This comparison measures sentiment only. The Amazon evaluation, topic routing and review flags in the original report do not establish transformer performance on those tasks. Before changing the dashboard, measure local latency and validate the review threshold on a fresh sample.

@@ -6,11 +6,19 @@
 
 ![Dashboard with illustrative feedback, complaint breakdown and review queue](docs/dashboard.png)
 
-## DistilRoBERTa comparison
+## Which model catches more complaints?
 
-On the same 8,764 reviews from 127 unseen companies, the fine-tuned transformer reached **79.88% accuracy and 0.7405 macro F1**. The dashboard SVM reached **73.94% and 0.6843**. The transformer correctly classified 521 more reviews. The dashboard still runs the bundled SVM locally.
+We scored the same 8,764 reviews from 127 unseen companies. Both transformers trained on the same 29,409 retail reviews.
 
-[Comparison and confusion matrices](docs/transformer-comparison.md) · [GPU notebook](https://colab.research.google.com/github/nikhil550000/customer-feedback-intelligence-system/blob/main/retail_finetuning.ipynb) · [Recorded metrics](results/distilroberta.json)
+| Model | Accuracy | Macro F1 | Negative reviews found | Neutral reviews found |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard SVM | 73.94% | 0.6843 | 2,119 | 793 |
+| [DistilRoBERTa](results/distilroberta.json) | **79.88%** | 0.7405 | **2,316** | 838 |
+| [DeBERTa-v3-small](results/deberta.json) | 79.85% | **0.7483** | 2,198 | **962** |
+
+Only three correct predictions separate the transformers. DistilRoBERTa found 118 more negative reviews. DeBERTa made 91 fewer false complaint alerts and identified 124 more three-star reviews. The [paired evaluation](results/paired.json) shows uncertainty around both overall differences. The dashboard runs the bundled SVM locally.
+
+[Comparison and confusion matrices](docs/transformer-comparison.md) · [GPU notebook](https://colab.research.google.com/github/nikhil550000/customer-feedback-intelligence-system/blob/main/retail_finetuning.ipynb) · [Replay both checkpoints](compare_encoders.py)
 
 ## How does the dashboard SVM generalize?
 
