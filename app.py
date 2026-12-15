@@ -1,12 +1,13 @@
 """Local web application. Submitted reviews are processed in memory."""
 
+import json
 from functools import lru_cache
 
 from flask import Flask, jsonify, render_template, request
 
-from feedback.categories import CATEGORIES, categorize
+from feedback.categories import CATEGORIES, review_reason, topics
 from feedback.inputs import MAX_CHARS, parse_csv
-from feedback.sentiment import Sentiment
+from feedback.sentiment import ROOT, Sentiment
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
@@ -19,7 +20,10 @@ def model():
 
 @app.get("/")
 def index():
-    return render_template("index.html", categories=CATEGORIES, model=model().name)
+    report = json.loads((ROOT / "results/evaluation.json").read_text(encoding="utf-8"))
+    return render_template(
+        "index.html", categories=CATEGORIES, model=model().name, report=report
+    )
 
 
 @app.errorhandler(413)
@@ -43,7 +47,9 @@ def analyze():
 
     rows = []
     for text, (label, score) in zip(texts, model().predict(texts)):
-        category, cues = categorize(text)
+        matches = topics(text)
+        category, cues = next(iter(matches.items()))
+        reason = review_reason(text, label, score)
         rows.append(
             {
                 "text": text,
@@ -51,6 +57,9 @@ def analyze():
                 "score": score,
                 "category": category,
                 "cues": cues,
+                "topics": list(matches),
+                "needs_review": bool(reason),
+                "review_reason": reason,
             }
         )
     response = jsonify(rows=rows, skipped=skipped)

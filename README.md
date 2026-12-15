@@ -1,14 +1,27 @@
 # Customer Feedback Intelligence System
 
-**Review desk** is a local Python dashboard for finding recurring complaints in English retail reviews. Analyze one review or import a CSV, inspect the sentiment and primary business topic, and export the reviews that need follow-up.
+**Review desk** helps a retail team decide which customer complaints to investigate. It combines local sentiment classification, six explainable business categories and a review queue for uncertain or mixed feedback.
 
-[Watch or download the narrated demo](https://github.com/nikhil550000/customer-feedback-intelligence-system/raw/refs/heads/main/docs/demo.mp4) · [Technical report (PDF)](docs/technical-report.pdf) · [Report in Markdown](docs/technical-report.md) · [Evaluation results](results/evaluation.json) · [Transcript](docs/demo-script.md)
+[Silent screen demo · 3:35](https://github.com/nikhil550000/customer-feedback-intelligence-system/raw/refs/heads/main/docs/demo.mp4) · [Speaking guide](docs/demo-script.md) · [Technical report (PDF)](docs/technical-report.pdf) · [Report in Markdown](docs/technical-report.md) · [Evaluation JSON](results/evaluation.json)
 
-![Dashboard with 24 illustrative reviews](docs/dashboard.png)
+![Dashboard with illustrative feedback, complaint breakdown and review queue](docs/dashboard.png)
+
+## Does the new model generalize?
+
+The original apparel classifier achieved 81.16% accuracy on clothing reviews, but its vocabulary transferred poorly to service and delivery complaints. The revised evaluation holds out entire companies. **Both versions scored the same reviews** in each comparison.
+
+| Evaluation | Reviews | Original accuracy | New accuracy | Original macro F1 | New macro F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Retail test · 127 unseen companies | 8,764 | 56.95% | **73.94%** | 0.492 | **0.684** |
+| [Separate Amazon collection](results/transfer.json) · US and GB | 10,533 | 70.01% | **86.82%** | 0.525 | **0.697** |
+
+Both collections come from Trustpilot. The Amazon sample has fewer three-star reviews and is a separate transfer check. Its neutral F1 is only 0.267. The primary result is the first row.
+
+A multi-sector linear support vector machine won on validation macro F1. Retail logistic regression achieved higher overall test accuracy (75.71%), but identified only 400 of 1,487 three-star reviews. The selected model identified 793. See [model comparison](docs/performance.png), [confusion matrices](results/confusion.png) and [training data analysis](results/training.png).
 
 ## Run locally
 
-Use **Python 3.13** (tested on Windows). The trained model is included. No account, API key or dataset download is required to run the app.
+The trained model is included. No key, cloud account or training download is needed for inference. Use Python 3.13, tested on Windows.
 
 ```bash
 git clone https://github.com/nikhil550000/customer-feedback-intelligence-system.git
@@ -16,67 +29,61 @@ cd customer-feedback-intelligence-system
 python -m venv .venv
 ```
 
-Activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS/Linux. Then run
+Activate with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS/Linux. If PowerShell restricts activation, substitute `.venv\Scripts\python.exe` for `python` below.
 
 ```bash
 python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open [127.0.0.1:5000](http://127.0.0.1:5000). If PowerShell blocks activation, use `.venv\Scripts\python.exe` in place of `python` for each command. Stop the server with Ctrl+C.
+Open [127.0.0.1:5000](http://127.0.0.1:5000). Stop with Ctrl+C. Restart the server after retraining.
 
-## Try the dashboard
+## Try it
 
-1. Select **Analyze review** and enter “The product is good, but delivery took two weeks longer than expected.” Expect **Negative**, **Delivery and logistics** and a **42.7%** model score. The score is low enough to warrant manual review. [View prediction](docs/prediction.png).
-2. Select **Import CSV** and choose [sample.csv](static/sample.csv). The 24 illustrative comments produce 9 positive, 5 neutral and 10 negative predictions. They are separate from training and evaluation.
-3. Select the delivery bar to inspect 4 of the 10 predicted complaints. Search for `package`, open a review to see matching phrases, or export the filtered rows. [View filtered table](docs/filtered.png).
+1. Select **Analyze review**. Enter “The product is good, but delivery took two weeks longer than expected.” The model predicts neutral and the rules identify delivery. The warning highlights a possible missed complaint. [View the prediction](docs/prediction.png).
+2. Open **Needs review** to see uncertain predictions, unrecognized text and potential complaints inside non-negative reviews. A flag never changes the sentiment label.
+3. Select **Import CSV** and choose [sample.csv](static/sample.csv). Its 30 illustrative comments yield 13 positive, 7 neutral and 10 negative predictions. None are used to measure performance.
+4. Click the delivery bar to inspect four negative reviews. Search for `package` and export the matching rows. [View the filtered table](docs/filtered.png).
 
-### Input format
-
-Use comma-separated UTF-8 text with one review column named `review`, `reviews`, `review_text`, `Review Text`, `text`, `feedback` or `comment`. Additional fields are ignored. Quote text containing commas or newlines.
+Use one comma-separated UTF-8 column named `review`, `reviews`, `review_text`, `Review Text`, `text`, `feedback` or `comment`. Other fields are ignored. Quote commas and newlines.
 
 ```csv
 review
-"The fabric was soft, but it tore after one wash."
-"I love the fit and color."
+"The support team resolved my issue quickly."
+"The package arrived late, and the screen was cracked."
 ```
 
-Up to 5,000 data rows and 4,000 characters per review are supported, with a 5 MiB request limit including multipart overhead. Blank rows are skipped. Repeated comments count separately in uploaded batches. Import replaces the batch and refreshing restores the example. The app stores no history. Use non-sensitive data on localhost.
+Limits are 5,000 rows, 4,000 characters per review and 5 MiB per request including multipart overhead. Blank comments are skipped. Repeated input rows count separately. Imports replace the batch. Reload restores the sample. Use non-sensitive data on localhost.
 
-## What the model learned
-
-The public [Women's E-Commerce Clothing Reviews dataset](https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews) contains 23,486 reviews and ratings. Removing 845 missing texts and eight repeated entries left 22,633. One or two stars map to negative, three to neutral, four or five to positive. Only review text becomes features.
-
-The pipeline fits word unigram and bigram TF-IDF on 14,484 training reviews. Validation macro F1 on 3,622 reviews determines selection. The remaining 4,527 reviews are reserved for final evaluation.
-
-| Model | Validation macro F1 | Test accuracy | Test macro F1 |
-| --- | ---: | ---: | ---: |
-| Majority baseline | — | 77.05% | 0.290 |
-| **Complement Naive Bayes** | **0.6375** | **81.16%** | **0.625** |
-| Logistic regression | 0.6096 | 82.55% | 0.591 |
-| Balanced logistic regression | 0.6254 | 80.69% | 0.616 |
-
-The selected model found 278 of 474 negative reviews. Ordinary logistic regression found 207. Neutral sentiment was hardest, with F1 of 0.415. Scores are uncalibrated and unfamiliar text can be unscored. Results apply to this apparel dataset. Other retailers, product lines and languages need independent evaluation.
-
-**Category routing** uses weighted keyword rules for product quality, delivery and logistics, pricing, customer service, returns and refunds, and other. The rules agreed with 17 of 22 reference topics in a small illustrative audit. Multi-topic reviews can be misrouted. See [category decisions](results/categories.csv), [training analysis](results/training.png) and [confusion matrices](results/confusion.png).
-
-## Reproduce the work
-
-Run from the repository root with the environment activated.
+## Reproduce the results
 
 ```bash
 python -m unittest discover -s tests -v
 python train.py
 python category_check.py
+python transfer_check.py
 ```
 
-- The tests run offline against the supplied model. Training fetches the [public ZIP](https://www.kaggle.com/api/v1/datasets/download/nicapotato/womens-ecommerce-clothing-reviews) into `data/reviews.zip` when absent. If Kaggle presents a challenge, download the original archive from the dataset page and place it there. The uncompressed CSV SHA-256 must be `bd93cc515747ad1f87b8bc863c9e40da758509e6db6506a96d06976e61e36ee0`.
-- Training uses seed 42 and rewrites `model/sentiment.npz`, the evaluation JSON and both figures. Restart Flask to load new weights. The export check compares test predictions to the fitted classifier. Full error rows stay local in `data/errors.csv`. The report analyzes six mistakes by zero-based source row.
-- The category check compares rule outputs with [reference topics](tests/category_labels.csv). The dataset has no official topic labels. Reference topics were assigned with AI assistance for a deliberately selected sample.
-- `app.py` handles HTTP requests, `feedback/` contains validation, features, inference, routing and charts, and `templates/` and `static/` provide the interface. The app uses Flask and browser-native charts. No hosted services are required.
+The tests run offline. The other commands fetch public archives on demand, verify the CSV hashes and write results under `results/`. If Kaggle requires an interactive download, save the original ZIP using the path below.
 
-## References and disclosure
+| Source | Local archive | How it is used |
+| --- | --- | --- |
+| [Trustpilot Reviews 123k](https://www.kaggle.com/datasets/jerassy/trustpilot-reviews-123k) | `data/market.zip` | Eight retail-related sectors for the benchmark. Other sectors supply additional training examples. |
+| [Amazon reviews and ratings](https://www.kaggle.com/datasets/nguyentuongquang/review-and-rating-for-amazon) | `data/shop.zip` | Separate frozen-model comparison only |
+| [Clothing reviews](https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews) | No download required | [Original training code](https://github.com/nikhil550000/customer-feedback-intelligence-system/tree/2ee3947) and frozen apparel baseline |
 
-This project follows Vidhya's Assignment 2 brief, including its mixed delivery example. The original reviews belong to the linked public dataset and are excluded from this repository. The [technical report](docs/technical-report.md) lists the libraries, design decisions and limitations. No third-party project template was reused.
+Only review text enters the classifier. Ratings supply proxy labels. Scores of one or two mean negative, three neutral, and four or five positive. Deduplication and company grouping precede training. The data audit, validation grid and per-class scores are in [evaluation.json](results/evaluation.json). Full error rows stay local in `data/errors.csv`.
 
-An AI coding assistant produced the code, tests, analysis, documentation and demonstration workflow. The demo uses synthetic narration. Reported sentiment metrics come from actual runs of the included pipeline. The sample CSV is illustrative.
+| Component | Responsibility |
+| --- | --- |
+| [Dataset preparation](feedback/dataset.py) | Validate source, clean text, remove repeats, separate companies |
+| [Training](train.py) and [inference](feedback/sentiment.py) | TF-IDF, model comparison, score scaling, portable NumPy weights |
+| [Routing](feedback/categories.py) | Product quality, delivery and logistics, pricing, customer service, returns and refunds, other |
+| [CSV handling](feedback/inputs.py) and [Flask app](app.py) | Validate input and return predictions with matched phrases |
+| [Browser interface](static/app.js) | Aggregate, filter and export the current batch |
+
+Topic rules matched the primary reference topic on 27 of 36 short reviews in a [small illustrative audit](results/categories.csv). This is a development check with AI-assisted references. It cannot establish category accuracy in production.
+
+## Development disclosure
+
+The project follows Vidhya Assignment 2, including the mixed delivery example. The student selected the project, requested a broader dataset and stronger evaluation, and chose a self-narrated presentation format. AI assistance was used for architecture, implementation, data analysis, testing, documentation and preparation of the silent recording. Metrics come from executed experiments. The report lists the open-source libraries and data references.

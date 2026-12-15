@@ -1,85 +1,27 @@
 """Rebuild the analysis, compare models and package the selected estimator."""
 
-import hashlib
 import json
 from collections import Counter
-from urllib.request import urlretrieve
-from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
+from scipy.special import softmax
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, confusion_matrix, f1_score
-from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report, confusion_matrix, f1_score, log_loss
 from sklearn.naive_bayes import ComplementNB
+from sklearn.svm import LinearSVC
 from threadpoolctl import threadpool_limits
 
-from feedback.sentiment import LABELS, MODEL, ROOT, Sentiment, clean, features
+from feedback.categories import review_reason
+from feedback.dataset import prepare, source, split, training_pool
+from feedback.sentiment import LABELS, MODEL, ROOT, Sentiment, features, mask
 
-URL = "https://www.kaggle.com/api/v1/datasets/download/nicapotato/womens-ecommerce-clothing-reviews"
-SHA256 = "bd93cc515747ad1f87b8bc863c9e40da758509e6db6506a96d06976e61e36ee0"
 OUT = ROOT / "results"
-SEED = 42
-
-
-def source():
-    archive = ROOT / "data" / "reviews.zip"
-    archive.parent.mkdir(exist_ok=True)
-    if not archive.exists():
-        urlretrieve(URL, archive)
-    with ZipFile(archive) as z:
-        raw = z.read("Womens Clothing E-Commerce Reviews.csv")
-    if hashlib.sha256(raw).hexdigest() != SHA256:
-        raise ValueError(
-            "Unexpected dataset version. Check the CSV hash in the README."
-        )
-    return pd.read_csv(archive)
-
-
-def prepare(frame):
-    text = frame["Review Text"].fillna("").map(clean)
-    key = text.str.replace(r"[\W_]+", " ", regex=True).str.strip()
-    rating = pd.to_numeric(frame["Rating"], errors="coerce")
-    valid = rating.isin([1, 2, 3, 4, 5])
-    df = pd.DataFrame({"text": text, "key": key, "rating": rating})
-    df = df[valid & text.str.contains("[a-z]")].copy()
-    conflicts = df.groupby("key").rating.transform("nunique") > 1
-    kept = df[~conflicts].drop_duplicates("key").copy()
-    kept["label"] = kept.rating.map(
-        dict(enumerate(["Negative", "Negative", "Neutral", "Positive", "Positive"], 1))
-    )
-    audit = {
-        "raw": len(frame),
-        "missing": frame.isna().sum().to_dict(),
-        "blank": int(text.eq("").sum()),
-        "invalid_rating": int((~valid).sum()),
-        "no_english_letters_nonblank": int(
-            (text.ne("") & ~text.str.contains("[a-z]")).sum()
-        ),
-        "exact_full_rows": int(frame.duplicated().sum()),
-        "repeated_normalized_keys": int(df.key.duplicated().sum()),
-        "conflicting_rows_removed": int(conflicts.sum()),
-        "same_rating_copies_removed": len(df) - int(conflicts.sum()) - len(kept),
-        "retained": len(kept),
-        "ratings": kept.rating.value_counts().to_dict(),
-    }
-    return kept, audit
-
-
-def split(df):
-    dev, test = train_test_split(
-        df, test_size=0.2, stratify=df.label, random_state=SEED
-    )
-    train, val = train_test_split(
-        dev, test_size=0.2, stratify=dev.label, random_state=SEED
-    )
-    assert train.key.is_unique and pd.concat([train, val, test]).key.is_unique
-    return train, val, test
 
 
 def explore(df):
-    words = df.text.str.findall(r"\b[a-z]+(?:'[a-z]+)?\b")
+    words = df.text.map(mask).str.findall(r"\b[a-z]+(?:'[a-z]+)?\b")
     lengths = words.str.len()
 
     def common(rows):
@@ -111,10 +53,15 @@ def evaluate(y, pred):
         y, pred, labels=LABELS, output_dict=True, zero_division=0
     )
     report["matrix"] = confusion_matrix(y, pred, labels=LABELS).tolist()
+    report["accuracy"] = float(np.mean(np.asarray(y) == np.asarray(pred)))
+    report["abstentions_by_class"] = [
+        int(((np.asarray(pred) == "Unscored") & (np.asarray(y) == label)).sum())
+        for label in LABELS
+    ]
     return report
 
 
-def export(vec, clf, name, test, predictions):
+def export(vec, clf, name, test, predictions, temp):
     if isinstance(clf, ComplementNB):
         weights, bias = clf.feature_log_prob_, np.zeros(len(clf.classes_))
     else:
@@ -124,8 +71,8 @@ def export(vec, clf, name, test, predictions):
         MODEL,
         terms=vec.get_feature_names_out().astype(str),
         idf=vec.idf_,
-        weights=weights,
-        bias=bias,
+        weights=weights / temp,
+        bias=bias / temp,
         labels=clf.classes_.astype(str),
         name=name,
     )
@@ -134,56 +81,129 @@ def export(vec, clf, name, test, predictions):
     return sum(s == "Unscored" for s, _ in served)
 
 
+def scores_for(model, x):
+    if isinstance(model, ComplementNB):
+        return model.predict_log_proba(x)
+    return model.decision_function(x)
+
+
+def fit_candidates(train, pool, val):
+    candidates = {}
+    for data, algorithms in [
+        (
+            train,
+            {
+                "Complement NB": ComplementNB(alpha=0.3),
+                "Logistic regression": LogisticRegression(C=5, max_iter=400),
+                "Retail SVM": LinearSVC(
+                    C=0.5, class_weight="balanced", dual=True, random_state=42
+                ),
+            },
+        ),
+        (
+            pool,
+            {
+                "Multi-sector SVM": LinearSVC(
+                    C=0.5, class_weight="balanced", dual=True, random_state=42
+                )
+            },
+        ),
+    ]:
+        vec = features(min_df=5, max_df=0.98)
+        x = vec.fit_transform(data.text)
+        xv = vec.transform(val.text)
+        for name, model in algorithms.items():
+            model.fit(x, data.label)
+            scores = scores_for(model, xv)
+            assert list(model.classes_) == LABELS
+            # Baselines retain native decisions. Tune only the SVM middle-class margin.
+            grid = [0, 0.1, 0.2, 0.3, 0.4] if isinstance(model, LinearSVC) else [0]
+            metrics = {}
+            for offset in grid:
+                pred = model.classes_[(scores + [0, offset, 0]).argmax(axis=1)]
+                metrics[offset] = f1_score(val.label, pred, average="macro")
+            best = max(metrics, key=metrics.get)
+            if best:
+                model.intercept_[1] += best
+            print(name, metrics, flush=True)
+            candidates[name] = (vec, model, metrics, best)
+    return candidates
+
+
 def run():
     OUT.mkdir(exist_ok=True)
-    df, audit = prepare(source())
+    frame = source()
+    df, audit = prepare(frame)
     train, val, test = split(df)
+    pool = training_pool(frame, df, train)
+    parts = {
+        "retail": df,
+        "train": train,
+        "validation": val,
+        "test": test,
+        "augmented_train": pool,
+    }
     result = {
         "audit": audit,
         "eda_train": explore(train),
         "labels": LABELS,
-        "counts": {
-            name: part.label.value_counts().to_dict()
-            for name, part in zip(
-                ["all", "train", "validation", "test"], [df, train, val, test]
-            )
-        },
+        "counts": {k: p.label.value_counts().to_dict() for k, p in parts.items()},
+        "companies": {k: int(p.company.nunique()) for k, p in parts.items()},
     }
-    vec = features(min_df=5, max_df=0.98)
-    x = vec.fit_transform(train.text)
-    xv = vec.transform(val.text)
-    result["features"] = x.shape[1]
-    candidates = {
-        "Complement NB": ComplementNB(alpha=0.3),
-        "Logistic regression": LogisticRegression(C=5, max_iter=500),
-        "Balanced logistic regression": LogisticRegression(
-            C=5, class_weight="balanced", max_iter=500
-        ),
-    }
-    validation = {}
-    for name, clf in candidates.items():
-        clf.fit(x, train.label)
-        validation[name] = f1_score(val.label, clf.predict(xv), average="macro")
-        print(name, validation[name], flush=True)
-    winner = max(validation, key=validation.get)
-    result.update(validation_macro_f1=validation, selected=winner)
-    xt = vec.transform(test.text)
+    print(result["counts"], result["companies"], flush=True)
+    candidates = fit_candidates(train, pool, val)
+    valid = {k: max(grid.values()) for k, (_, _, grid, _) in candidates.items()}
+    winner = max(valid, key=valid.get)
+    vec, model, _, _ = candidates[winner]
+    # A global temperature affects the score but never changes class ordering.
+    margins = scores_for(model, vec.transform(val.text))
+    temperatures = [0.25, 0.35, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+    temp = min(
+        temperatures,
+        key=lambda t: log_loss(val.label, softmax(margins / t, axis=1), labels=LABELS),
+    )
+    result.update(
+        selected=winner,
+        validation_macro_f1=valid,
+        temperature=temp,
+        validation_grid={k: v[2] for k, v in candidates.items()},
+        features={k: len(v[0].vocabulary_) for k, v in candidates.items()},
+    )
+    print("Selected", winner, temp, flush=True)
     results = {"Majority": evaluate(test.label, [train.label.mode()[0]] * len(test))}
-    for name, clf in candidates.items():
-        pred = clf.predict(xt)
+    original = Sentiment(MODEL.with_name("apparel-baseline.npz"))
+    old = [y for y, _ in original.predict(test.text)]
+    # Abstentions count as mistakes. Keep them visible in the denominators.
+    results["Apparel v1"] = evaluate(test.label, old)
+    for name, (vec, model, _, _) in candidates.items():
+        pred = model.predict(vec.transform(test.text))
         results[name] = evaluate(test.label, pred)
         if name == winner:
-            result["unscored_test"] = export(vec, clf, name, test, pred)
-            # Keep source rows local. Publish only paraphrased error analyses.
-            errors = test.assign(
-                predicted=pred, score=clf.predict_proba(xt).max(axis=1)
+            result["unscored_test"] = export(vec, model, name, test, pred, temp)
+            served = list(Sentiment().predict(test.text))
+            predictions = np.array([label for label, _ in served])
+            trusted = np.array(
+                [
+                    not review_reason(text, label, score)
+                    for text, (label, score) in zip(test.text, served)
+                ]
             )
-            errors[errors.label != pred].to_csv(
+            result["review_queue"] = {
+                "flagged": int((~trusted).sum()),
+                "kept": int(trusted.sum()),
+                "correct_kept": int((trusted & (predictions == test.label)).sum()),
+            }
+            result["by_sector"] = {
+                k: {"n": len(d), "accuracy": float((d.predicted == d.label).mean())}
+                for k, d in test.assign(predicted=predictions).groupby("sector")
+            }
+            errors = test.assign(predicted=predictions, score=[s for _, s in served])
+            errors[errors.label != predictions].to_csv(
                 ROOT / "data" / "errors.csv", index_label="row"
             )
     result["test"] = results
     (OUT / "evaluation.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print("Selected", winner, "test macro F1", results[winner]["macro avg"]["f1-score"])
+    print("Test macro F1", results[winner]["macro avg"]["f1-score"], flush=True)
     from feedback.plots import plot
 
     plot(result, OUT)

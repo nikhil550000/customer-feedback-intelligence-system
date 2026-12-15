@@ -1,93 +1,99 @@
 {
   "audit": {
-    "raw": 23486,
-    "missing": {
-      "Unnamed: 0": 0,
-      "Clothing ID": 0,
-      "Age": 0,
-      "Title": 3810,
-      "Review Text": 845,
-      "Rating": 0,
-      "Recommended IND": 0,
-      "Positive Feedback Count": 0,
-      "Division Name": 14,
-      "Department Name": 14,
-      "Class Name": 14
+    "raw": 123181,
+    "sectors": {
+      "Home & Garden": 6141,
+      "Sports": 6134,
+      "Food, Beverages & Tobacco": 5895,
+      "Shopping & Fashion": 5794,
+      "Electronics & Technology": 5596,
+      "Animals & Pets": 5446,
+      "Hobbies & Crafts": 5323,
+      "Beauty & Well-being": 5199
     },
-    "blank": 845,
+    "in_scope": 45528,
+    "missing": {
+      "category": 0,
+      "company": 0,
+      "review": 0,
+      "stars": 0
+    },
+    "blank": 0,
     "invalid_rating": 0,
-    "no_english_letters_nonblank": 0,
-    "exact_full_rows": 0,
-    "repeated_normalized_keys": 8,
-    "conflicting_rows_removed": 0,
-    "same_rating_copies_removed": 8,
-    "retained": 22633,
+    "missing_company": 0,
+    "empty_key": 2,
+    "masked_texts": 18313,
+    "duplicates_before_mask": 2,
+    "conflicting_rows_removed": 239,
+    "same_rating_copies_removed": 4,
+    "retained": 45283,
     "ratings": {
-      "5": 12533,
-      "4": 4908,
-      "3": 2823,
-      "2": 1548,
-      "1": 821
-    }
+      "5": 12016,
+      "4": 9679,
+      "1": 8513,
+      "3": 7882,
+      "2": 7193
+    },
+    "companies": 631
   },
   "eda_train": {
     "word_counts": {
-      "count": 14484.0,
-      "mean": 59.33892571112952,
-      "std": 28.246773605700106,
+      "count": 29409.0,
+      "mean": 60.48393348974804,
+      "std": 53.81875826429271,
       "min": 2.0,
-      "25%": 35.0,
-      "50%": 58.0,
-      "75%": 87.0,
-      "95%": 100.0,
-      "max": 114.0
+      "25%": 30.0,
+      "50%": 49.0,
+      "75%": 75.0,
+      "95%": 143.0,
+      "max": 1781.0
     },
     "mean_words_by_label": {
-      "Negative": 60.184696569920845,
-      "Neutral": 63.77131782945737,
-      "Positive": 58.50689840530371
+      "Negative": 75.63373493975904,
+      "Neutral": 63.29457819534156,
+      "Positive": 48.165170556552965
     },
     "length_bins": {
-      "0\u201310": 236,
-      "11\u201325": 1816,
-      "26\u201350": 4032,
-      "51\u201375": 3493,
-      "76\u2013100": 4249,
-      "101+": 658
+      "0\u201310": 975,
+      "11\u201325": 4759,
+      "26\u201350": 9506,
+      "51\u201375": 6964,
+      "76\u2013100": 3473,
+      "101+": 3732
     },
     "frequent": {
-      "dress": 6735,
-      "love": 5810,
-      "size": 5563,
-      "fit": 4669,
-      "like": 4530,
-      "wear": 4131,
-      "it's": 4083,
-      "great": 3963,
-      "i'm": 3709,
-      "just": 3631,
-      "fabric": 3023,
-      "small": 3006,
-      "color": 2882,
-      "look": 2622,
-      "really": 2519
+      "delivery": 9801,
+      "order": 8152,
+      "service": 7838,
+      "good": 6564,
+      "time": 6308,
+      "ordered": 5084,
+      "great": 4995,
+      "customer": 4966,
+      "company": 4260,
+      "just": 4186,
+      "received": 3880,
+      "day": 3843,
+      "product": 3777,
+      "arrived": 3748,
+      "days": 3381
     },
     "negative": {
-      "dress": 696,
-      "like": 659,
-      "fabric": 440,
-      "fit": 433,
-      "just": 424,
-      "size": 396,
-      "look": 335,
-      "it's": 331,
-      "small": 322,
-      "love": 314,
-      "really": 308,
-      "ordered": 301,
-      "i'm": 297,
-      "shirt": 293,
-      "wear": 283
+      "order": 3851,
+      "delivery": 3538,
+      "service": 2848,
+      "ordered": 2489,
+      "customer": 2467,
+      "time": 2437,
+      "company": 2140,
+      "received": 2092,
+      "just": 1975,
+      "days": 1823,
+      "refund": 1798,
+      "told": 1701,
+      "email": 1687,
+      "day": 1684,
+      "item": 1584
     }
   },
   "labels": [
@@ -96,234 +102,450 @@
     "Positive"
   ],
   "counts": {
-    "all": {
-      "Positive": 17441,
-      "Neutral": 2823,
-      "Negative": 2369
+    "retail": {
+      "Positive": 21695,
+      "Negative": 15706,
+      "Neutral": 7882
     },
     "train": {
-      "Positive": 11162,
-      "Neutral": 1806,
-      "Negative": 1516
+      "Positive": 13925,
+      "Negative": 10375,
+      "Neutral": 5109
     },
     "validation": {
-      "Positive": 2791,
-      "Neutral": 452,
-      "Negative": 379
+      "Positive": 3449,
+      "Negative": 2375,
+      "Neutral": 1286
     },
     "test": {
-      "Positive": 3488,
-      "Neutral": 565,
-      "Negative": 474
+      "Positive": 4321,
+      "Negative": 2956,
+      "Neutral": 1487
+    },
+    "augmented_train": {
+      "Positive": 50153,
+      "Negative": 38169,
+      "Neutral": 18372
     }
   },
-  "features": 24737,
-  "validation_macro_f1": {
-    "Complement NB": 0.6374998969017788,
-    "Logistic regression": 0.6095777762447835,
-    "Balanced logistic regression": 0.6253796322106222
+  "companies": {
+    "retail": 631,
+    "train": 403,
+    "validation": 101,
+    "test": 127,
+    "augmented_train": 1452
   },
-  "selected": "Complement NB",
+  "selected": "Multi-sector SVM",
+  "validation_macro_f1": {
+    "Complement NB": 0.6181484819329103,
+    "Logistic regression": 0.6605636422404706,
+    "Retail SVM": 0.6845048269587761,
+    "Multi-sector SVM": 0.6975196240721159
+  },
+  "temperature": 0.75,
+  "validation_grid": {
+    "Complement NB": {
+      "0": 0.6181484819329103
+    },
+    "Logistic regression": {
+      "0": 0.6605636422404706
+    },
+    "Retail SVM": {
+      "0": 0.6721500851525016,
+      "0.1": 0.6767409978906068,
+      "0.2": 0.6835108734552927,
+      "0.3": 0.6845048269587761,
+      "0.4": 0.6817365019005114
+    },
+    "Multi-sector SVM": {
+      "0": 0.6903111682673865,
+      "0.1": 0.6957210168174964,
+      "0.2": 0.6972148966120013,
+      "0.3": 0.6975196240721159,
+      "0.4": 0.6960653778019421
+    }
+  },
+  "features": {
+    "Complement NB": 54011,
+    "Logistic regression": 54011,
+    "Retail SVM": 54011,
+    "Multi-sector SVM": 161446
+  },
   "unscored_test": 0,
+  "review_queue": {
+    "flagged": 4467,
+    "kept": 4297,
+    "correct_kept": 3943
+  },
+  "by_sector": {
+    "Animals & Pets": {
+      "n": 1417,
+      "accuracy": 0.7226534932956952
+    },
+    "Beauty & Well-being": {
+      "n": 777,
+      "accuracy": 0.7335907335907336
+    },
+    "Electronics & Technology": {
+      "n": 1109,
+      "accuracy": 0.7195671776375113
+    },
+    "Food, Beverages & Tobacco": {
+      "n": 780,
+      "accuracy": 0.7461538461538462
+    },
+    "Hobbies & Crafts": {
+      "n": 1323,
+      "accuracy": 0.7475434618291761
+    },
+    "Home & Garden": {
+      "n": 877,
+      "accuracy": 0.7286202964652223
+    },
+    "Shopping & Fashion": {
+      "n": 1024,
+      "accuracy": 0.75390625
+    },
+    "Sports": {
+      "n": 1457,
+      "accuracy": 0.7590940288263556
+    }
+  },
   "test": {
     "Majority": {
       "Negative": {
         "precision": 0.0,
         "recall": 0.0,
         "f1-score": 0.0,
-        "support": 474.0
+        "support": 2956.0
       },
       "Neutral": {
         "precision": 0.0,
         "recall": 0.0,
         "f1-score": 0.0,
-        "support": 565.0
+        "support": 1487.0
       },
       "Positive": {
-        "precision": 0.7704881820189972,
+        "precision": 0.49303970789593793,
         "recall": 1.0,
-        "f1-score": 0.8703680598877105,
-        "support": 3488.0
+        "f1-score": 0.6604508979747803,
+        "support": 4321.0
       },
-      "accuracy": 0.7704881820189972,
+      "accuracy": 0.49303970789593793,
       "macro avg": {
-        "precision": 0.25682939400633237,
+        "precision": 0.16434656929864597,
         "recall": 0.3333333333333333,
-        "f1-score": 0.29012268662923685,
-        "support": 4527.0
+        "f1-score": 0.22015029932492677,
+        "support": 8764.0
       },
       "weighted avg": {
-        "precision": 0.5936520386309393,
-        "recall": 0.7704881820189972,
-        "f1-score": 0.6706083041502836,
-        "support": 4527.0
+        "precision": 0.24308815356211178,
+        "recall": 0.49303970789593793,
+        "f1-score": 0.32562851781709556,
+        "support": 8764.0
       },
       "matrix": [
         [
           0,
           0,
-          474
+          2956
         ],
         [
           0,
           0,
-          565
+          1487
         ],
         [
           0,
           0,
-          3488
+          4321
         ]
+      ],
+      "abstentions_by_class": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Apparel v1": {
+      "Negative": {
+        "precision": 0.4953271028037383,
+        "recall": 0.7171853856562923,
+        "f1-score": 0.58595909342178,
+        "support": 2956.0
+      },
+      "Neutral": {
+        "precision": 0.25761772853185594,
+        "recall": 0.18762609280430398,
+        "f1-score": 0.2171206225680934,
+        "support": 1487.0
+      },
+      "Positive": {
+        "precision": 0.7632508833922261,
+        "recall": 0.5998611432538764,
+        "f1-score": 0.6717636387197097,
+        "support": 4321.0
+      },
+      "micro avg": {
+        "precision": 0.5698139056969974,
+        "recall": 0.5694888178913738,
+        "f1-score": 0.5696513154140272,
+        "support": 8764.0
+      },
+      "macro avg": {
+        "precision": 0.50539857157594,
+        "recall": 0.5015575405714908,
+        "f1-score": 0.491614451569861,
+        "support": 8764.0
+      },
+      "weighted avg": {
+        "precision": 0.5870916870552862,
+        "recall": 0.5694888178913738,
+        "f1-score": 0.5656828079440213,
+        "support": 8764.0
+      },
+      "matrix": [
+        [
+          2120,
+          367,
+          469
+        ],
+        [
+          873,
+          279,
+          335
+        ],
+        [
+          1287,
+          437,
+          2592
+        ]
+      ],
+      "accuracy": 0.5694888178913738,
+      "abstentions_by_class": [
+        0,
+        0,
+        5
       ]
     },
     "Complement NB": {
       "Negative": {
-        "precision": 0.49029982363315694,
-        "recall": 0.5864978902953587,
-        "f1-score": 0.5341018251681076,
-        "support": 474.0
+        "precision": 0.683534347142108,
+        "recall": 0.881935047361299,
+        "f1-score": 0.770162481536189,
+        "support": 2956.0
       },
       "Neutral": {
-        "precision": 0.38975155279503104,
-        "recall": 0.44424778761061945,
-        "f1-score": 0.4152191894127378,
-        "support": 565.0
+        "precision": 0.45155038759689925,
+        "recall": 0.1566913248150639,
+        "f1-score": 0.2326510234648028,
+        "support": 1487.0
       },
       "Positive": {
-        "precision": 0.9484318455971049,
-        "recall": 0.9016628440366973,
-        "f1-score": 0.9244562022339801,
-        "support": 3488.0
+        "precision": 0.8506991429860171,
+        "recall": 0.872946077296922,
+        "f1-score": 0.8616790405482582,
+        "support": 4321.0
       },
-      "accuracy": 0.811574994477579,
+      "accuracy": 0.7544500228206299,
       "macro avg": {
-        "precision": 0.6094944073417643,
-        "recall": 0.6441361739808918,
-        "f1-score": 0.6245924056049418,
-        "support": 4527.0
+        "precision": 0.6619279592416748,
+        "recall": 0.637190816491095,
+        "f1-score": 0.6214975151830834,
+        "support": 8764.0
       },
       "weighted avg": {
-        "precision": 0.8307360329520678,
-        "recall": 0.811574994477579,
-        "f1-score": 0.820027908226199,
-        "support": 4527.0
+        "precision": 0.7265921900218212,
+        "recall": 0.7544500228206299,
+        "f1-score": 0.7240834666273573,
+        "support": 8764.0
       },
       "matrix": [
         [
-          278,
-          159,
-          37
+          2607,
+          140,
+          209
         ],
         [
-          180,
-          251,
-          134
+          801,
+          233,
+          453
         ],
         [
-          109,
-          234,
-          3145
+          406,
+          143,
+          3772
         ]
+      ],
+      "abstentions_by_class": [
+        0,
+        0,
+        0
       ]
     },
     "Logistic regression": {
       "Negative": {
-        "precision": 0.5982658959537572,
-        "recall": 0.43670886075949367,
-        "f1-score": 0.5048780487804878,
-        "support": 474.0
+        "precision": 0.7349909035779261,
+        "recall": 0.8200270635994588,
+        "f1-score": 0.7751838823153182,
+        "support": 2956.0
       },
       "Neutral": {
-        "precision": 0.43956043956043955,
-        "recall": 0.2831858407079646,
-        "f1-score": 0.3444564047362756,
-        "support": 565.0
+        "precision": 0.411946446961895,
+        "recall": 0.26899798251513113,
+        "f1-score": 0.32546786004882017,
+        "support": 1487.0
       },
       "Positive": {
-        "precision": 0.882892323814514,
-        "recall": 0.9661697247706422,
-        "f1-score": 0.9226557152635181,
-        "support": 3488.0
+        "precision": 0.8478309232480534,
+        "recall": 0.8819717657949548,
+        "f1-score": 0.8645644283121597,
+        "support": 4321.0
       },
-      "accuracy": 0.8254914954716147,
+      "accuracy": 0.757074395253309,
       "macro avg": {
-        "precision": 0.6402395531095703,
-        "recall": 0.5620214754127001,
-        "f1-score": 0.5906633895934271,
-        "support": 4527.0
+        "precision": 0.6649227579292915,
+        "recall": 0.6569989373031816,
+        "f1-score": 0.6550720568920995,
+        "support": 8764.0
       },
       "weighted avg": {
-        "precision": 0.7977596882038335,
-        "recall": 0.8254914954716147,
-        "f1-score": 0.8067491050667325,
-        "support": 4527.0
+        "precision": 0.7358141142130906,
+        "recall": 0.757074395253309,
+        "f1-score": 0.7429481011813691,
+        "support": 8764.0
       },
       "matrix": [
         [
-          207,
-          126,
-          141
+          2424,
+          303,
+          229
         ],
         [
-          99,
-          160,
-          306
+          632,
+          400,
+          455
         ],
         [
-          40,
-          78,
-          3370
+          242,
+          268,
+          3811
         ]
+      ],
+      "abstentions_by_class": [
+        0,
+        0,
+        0
       ]
     },
-    "Balanced logistic regression": {
+    "Retail SVM": {
       "Negative": {
-        "precision": 0.49514563106796117,
-        "recall": 0.5379746835443038,
-        "f1-score": 0.5156723963599595,
-        "support": 474.0
+        "precision": 0.7713458755426917,
+        "recall": 0.7212449255751014,
+        "f1-score": 0.7454545454545455,
+        "support": 2956.0
       },
       "Neutral": {
-        "precision": 0.3837920489296636,
-        "recall": 0.44424778761061945,
-        "f1-score": 0.4118129614438064,
-        "support": 565.0
+        "precision": 0.36619718309859156,
+        "recall": 0.48957632817753866,
+        "f1-score": 0.41899280575539566,
+        "support": 1487.0
       },
       "Positive": {
-        "precision": 0.9371649791542584,
-        "recall": 0.9022362385321101,
-        "f1-score": 0.9193689745836985,
-        "support": 3488.0
+        "precision": 0.8905782652043869,
+        "recall": 0.8268919231659339,
+        "f1-score": 0.8575543021720868,
+        "support": 4321.0
       },
-      "accuracy": 0.8069361608129004,
+      "accuracy": 0.7340255591054313,
       "macro avg": {
-        "precision": 0.6053675530506277,
-        "recall": 0.6281529032290111,
-        "f1-score": 0.6156181107958215,
-        "support": 4527.0
+        "precision": 0.6760404412818901,
+        "recall": 0.6792377256395247,
+        "f1-score": 0.6740005511273427,
+        "support": 8764.0
       },
       "weighted avg": {
-        "precision": 0.8218186401726368,
-        "recall": 0.8069361608129004,
-        "f1-score": 0.8137534840818007,
-        "support": 4527.0
+        "precision": 0.7613900391738885,
+        "recall": 0.7340255591054313,
+        "f1-score": 0.7453329619132242,
+        "support": 8764.0
       },
       "matrix": [
         [
-          255,
-          168,
-          51
+          2132,
+          690,
+          134
         ],
         [
-          154,
-          251,
-          160
+          454,
+          728,
+          305
         ],
         [
-          106,
-          235,
-          3147
+          178,
+          570,
+          3573
         ]
+      ],
+      "abstentions_by_class": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Multi-sector SVM": {
+      "Negative": {
+        "precision": 0.7897875512486023,
+        "recall": 0.7168470906630582,
+        "f1-score": 0.7515516935626885,
+        "support": 2956.0
+      },
+      "Neutral": {
+        "precision": 0.37370405278039587,
+        "recall": 0.5332885003362475,
+        "f1-score": 0.4394569132723746,
+        "support": 1487.0
+      },
+      "Positive": {
+        "precision": 0.9012376862844153,
+        "recall": 0.8257347836149039,
+        "f1-score": 0.8618357487922705,
+        "support": 4321.0
+      },
+      "accuracy": 0.7393884071200365,
+      "macro avg": {
+        "precision": 0.6882430967711378,
+        "recall": 0.6919567915380699,
+        "f1-score": 0.6842814518757779,
+        "support": 8764.0
+      },
+      "weighted avg": {
+        "precision": 0.7741394306720989,
+        "recall": 0.7393884071200365,
+        "f1-score": 0.7529725589615164,
+        "support": 8764.0
+      },
+      "matrix": [
+        [
+          2119,
+          720,
+          117
+        ],
+        [
+          420,
+          793,
+          274
+        ],
+        [
+          144,
+          609,
+          3568
+        ]
+      ],
+      "abstentions_by_class": [
+        0,
+        0,
+        0
       ]
     }
   }

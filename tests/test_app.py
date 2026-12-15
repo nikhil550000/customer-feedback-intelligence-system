@@ -27,7 +27,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_model(self):
         sample = [
-            "The product is good, but delivery took two weeks longer than expected.",
+            "Shipping was terrible. I never received my package.",
             "It is okay, nothing special.",
             "Love this soft dress!",
             "⚙ 123",
@@ -64,6 +64,19 @@ class WebTests(unittest.TestCase):
             self.assertEqual(
                 self.client.post("/analyze", data={"review": text}).status_code, 400
             )
+
+    def test_review_queue_and_multiple_topics(self):
+        text = "The product is good, but delivery took two weeks longer than expected."
+        item = self.client.post("/analyze", data={"review": text}).json["rows"][0]
+        self.assertTrue(item["needs_review"])
+        self.assertIn("longer than expected", item["review_reason"])
+        self.assertEqual(item["sentiment"], "Neutral")
+        item = self.client.post(
+            "/analyze", data={"review": "Shipping was slow and the zipper broke."}
+        ).json["rows"][0]
+        self.assertEqual(
+            set(item["topics"]), {"Delivery and logistics", "Product quality"}
+        )
 
     def test_csv_bom_quoted_fields_extra_columns_and_blanks(self):
         result = self.upload(

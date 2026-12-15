@@ -14,16 +14,17 @@ RULES = {
         (
             r"deliv(?:ery|eries|ered|er|ering)|ship(?:ping|ped|ment|s)?|courier|tracking|"
             r"never (?:arrived|received|came)|(?:arrived?|came) (?:\w+ ){0,3}(?:early|late)|"
-            r"(?:wrong|missing|lost|delayed) (?:item|order|package)|transit"
+            r"(?:wrong|missing|lost|delayed|incomplete) (?:item|order|package|parcel)|transit|"
+            r"royal mail|dpd|dhl|fedex|evri|delays?|late arrival|still waiting for my order"
         ),
-        r"packag(?:e|ing)|parcel|arriv(?:al|ed|es)|postage|dispatch(?:ed)?",
+        r"packag(?:e|ing|ed)|parcel|arriv(?:al|ed|es|e)|postage|dispatch(?:ed)?",
     ),
     "Customer service": (
         (
             r"customer (?:care|support|service)|help ?desk|(?:support|sales) (?:agent|team|rep)|"
             r"rude|staff|salesperson|representative|store associate|no (?:reply|response)"
         ),
-        r"chat|agent|support|emails?|service|cashier|replied|helpline",
+        r"chat|agent|support|emails?|service|cashier|replied|helpline|communication|helpful|polite|friendly",
     ),
     "Pricing": (
         (
@@ -35,7 +36,8 @@ RULES = {
     "Product quality": (
         (
             r"broke|broken|defect(?:ive)?|damaged|ripp?ed|torn|fell apart|poor quality|"
-            r"shr[aiu]nk|faded|itchy|flimsy|stitching|see through|too (?:small|big|tight|large)"
+            r"shr[aiu]nk|faded|itchy|flimsy|stitching|see through|too (?:small|big|tight|large)|"
+            r"faulty|stopped working|doesn't work|does not work|leaking|expired|cracked|malfunction"
         ),
         (
             r"quality|fit(?:s|ting)?|siz(?:e|ing|es)|material|fabric|soft|comfortable|"
@@ -53,7 +55,7 @@ PATTERNS = [
 CATEGORIES = [*RULES, "Other"]
 
 
-def categorize(text):
+def topics(text):
     text = clean(text).replace("-", " ")
     # Prefer the more specific cue. Use the number of different cues to break
     # ties before falling back to the business routing order.
@@ -64,6 +66,31 @@ def categorize(text):
             _, cues = matches.setdefault(topic, (weight, []))
             cues.extend(hits)
     if not matches:
-        return "Other", []
-    best = max(matches, key=lambda key: (matches[key][0], len(matches[key][1])))
-    return best, matches[best][1][:3]
+        return {"Other": []}
+    ranked = sorted(
+        matches, key=lambda k: (matches[k][0], len(matches[k][1])), reverse=True
+    )
+    return {k: matches[k][1][:3] for k in ranked}
+
+
+def categorize(text):
+    return next(iter(topics(text).items()))
+
+
+COMPLAINT = re.compile(
+    r"\b(?:late|longer than expected|still waiting|never arrived|missing|"
+    r"damaged|broken|refund overdue|faulty|stopped working|no response|"
+    r"overcharged|wrong item|not received|lost my (?:order|parcel))\b"
+)
+
+
+def review_reason(text, sentiment, score):
+    """Surface risks without replacing the classifier's decision."""
+    if score is None:
+        return "No known words. Try a longer English review."
+    cue = COMPLAINT.search(clean(text))
+    if sentiment != "Negative" and cue:
+        return f"Check the phrase “{cue[0]}”. The review may contain a complaint."
+    if score < 0.70:
+        return "The score is below 70%. Check the wording manually."
+    return ""

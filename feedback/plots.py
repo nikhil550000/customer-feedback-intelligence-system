@@ -54,11 +54,11 @@ def plot(result, out):
         ax.tick_params(length=0)
     fig.savefig(out / "training.png", dpi=135)
     plt.close(fig)
-    fig, axes = plt.subplots(2, 2, figsize=(10, 7), layout="constrained")
+    fig, axes = plt.subplots(2, 3, figsize=(15, 7), layout="constrained")
     labels = result["labels"]
     for ax, (name, report) in zip(axes.flat, result["test"].items()):
         counts = np.array(report["matrix"])
-        share = counts / counts.sum(axis=1, keepdims=True)
+        share = counts / np.array([report[k]["support"] for k in labels])[:, None]
         ax.imshow(share, cmap="Blues", vmin=0, vmax=1, aspect="auto")
         ax.set_title(name)
         ax.set_xticks(range(3), labels)

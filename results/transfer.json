@@ -1,0 +1,158 @@
+{
+  "audit": {
+    "raw": 12948,
+    "sectors": {
+      "US": 6920,
+      "GB": 3642
+    },
+    "in_scope": 10562,
+    "missing": {
+      "country": 0,
+      "review": 0,
+      "stars": 0,
+      "company": 0,
+      "category": 0
+    },
+    "blank": 0,
+    "invalid_rating": 0,
+    "missing_company": 0,
+    "empty_key": 0,
+    "masked_texts": 6150,
+    "duplicates_before_mask": 13,
+    "conflicting_rows_removed": 8,
+    "same_rating_copies_removed": 13,
+    "retained": 10541,
+    "ratings": {
+      "1": 5346,
+      "5": 3256,
+      "4": 807,
+      "2": 662,
+      "3": 470
+    },
+    "companies": 1
+  },
+  "overlap_removed": 8,
+  "counts": {
+    "Negative": 6008,
+    "Positive": 4055,
+    "Neutral": 470
+  },
+  "test": {
+    "apparel-baseline": {
+      "Negative": {
+        "precision": 0.7821851078636047,
+        "recall": 0.748335552596538,
+        "f1-score": 0.7648860156515822,
+        "support": 6008.0
+      },
+      "Neutral": {
+        "precision": 0.09067688378033206,
+        "recall": 0.15106382978723404,
+        "f1-score": 0.11332801276935354,
+        "support": 470.0
+      },
+      "Positive": {
+        "precision": 0.7021010505252626,
+        "recall": 0.6922318125770653,
+        "f1-score": 0.6971315037874084,
+        "support": 4055.0
+      },
+      "micro avg": {
+        "precision": 0.7003514103903504,
+        "recall": 0.7000854457419539,
+        "f1-score": 0.7002184028107492,
+        "support": 10533.0
+      },
+      "macro avg": {
+        "precision": 0.5249876807230666,
+        "recall": 0.5305437316536125,
+        "f1-score": 0.5251151774027814,
+        "support": 10533.0
+      },
+      "weighted avg": {
+        "precision": 0.7204980559480901,
+        "recall": 0.7000854457419539,
+        "f1-score": 0.709728244174902,
+        "support": 10533.0
+      },
+      "matrix": [
+        [
+          4496,
+          447,
+          1063
+        ],
+        [
+          271,
+          71,
+          128
+        ],
+        [
+          981,
+          265,
+          2807
+        ]
+      ],
+      "accuracy": 0.7000854457419539,
+      "abstentions_by_class": [
+        2,
+        0,
+        2
+      ]
+    },
+    "sentiment": {
+      "Negative": {
+        "precision": 0.9343895298777337,
+        "recall": 0.9031291611185086,
+        "f1-score": 0.9184934405416842,
+        "support": 6008.0
+      },
+      "Neutral": {
+        "precision": 0.19678714859437751,
+        "recall": 0.41702127659574467,
+        "f1-score": 0.2673942701227831,
+        "support": 470.0
+      },
+      "Positive": {
+        "precision": 0.9445040214477212,
+        "recall": 0.8688039457459926,
+        "f1-score": 0.9050738599871548,
+        "support": 4055.0
+      },
+      "accuracy": 0.8682236779644925,
+      "macro avg": {
+        "precision": 0.6918935666399442,
+        "recall": 0.7296514611534152,
+        "f1-score": 0.6969871902172073,
+        "support": 10533.0
+      },
+      "weighted avg": {
+        "precision": 0.9053703657377092,
+        "recall": 0.8682236779644925,
+        "f1-score": 0.8842740339865243,
+        "support": 10533.0
+      },
+      "matrix": [
+        [
+          5426,
+          463,
+          119
+        ],
+        [
+          186,
+          196,
+          88
+        ],
+        [
+          195,
+          337,
+          3523
+        ]
+      ],
+      "abstentions_by_class": [
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

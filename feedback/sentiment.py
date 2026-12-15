@@ -18,9 +18,25 @@ def clean(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+MASK = re.compile(
+    r"https?://\S+|www\.\S+|\S+@\S+|"
+    r"\b(?:zero|one|two|three|four|five|\d+)(?:\s*[-/]?\s*stars?\b|\s*(?:out of|/)\s*(?:five|5)\b)|"
+    r"\b\d[\w-]*\b|[★☆⭐]+"
+)
+
+
+def mask(text):
+    """Drop obvious contact strings, numeric identifiers and explicit ratings."""
+    return " ".join(MASK.sub(" ", text).split())
+
+
+def model_text(text):
+    return mask(clean(text))
+
+
 def features(**kwargs):
     return TfidfVectorizer(
-        preprocessor=clean,
+        preprocessor=model_text,
         token_pattern=r"(?u)\b[a-z]+(?:'[a-z]+)?\b",
         ngram_range=(1, 2),
         sublinear_tf=True,
@@ -34,6 +50,8 @@ class Sentiment:
             vocab = data["terms"].tolist()
             self.counts = features(vocabulary=vocab, use_idf=False, norm=None)
             # Initialize the fixed vocabulary; no statistics are learned here.
+            if path.name == "apparel-baseline.npz":
+                self.counts.set_params(preprocessor=clean)
             self.counts.fit([""])
             self.idf = data["idf"]
             self.weights = data["weights"]

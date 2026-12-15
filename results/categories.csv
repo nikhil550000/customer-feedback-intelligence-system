@@ -1,23 +1,37 @@
-row,expected,predicted,match
-12230,Returns and refunds,Product quality,False
-8612,Returns and refunds,Returns and refunds,True
-17837,Returns and refunds,Returns and refunds,True
-23229,Returns and refunds,Returns and refunds,True
-1376,Product quality,Product quality,True
-7264,Product quality,Product quality,True
-8952,Delivery and logistics,Delivery and logistics,True
-10460,Product quality,Delivery and logistics,False
-21436,Product quality,Delivery and logistics,False
-10753,Pricing,Pricing,True
-845,Pricing,Pricing,True
-21691,Pricing,Pricing,True
-7785,Product quality,Product quality,True
-15653,Product quality,Product quality,True
-13399,Product quality,Product quality,True
-8742,Other,Other,True
-4274,Other,Other,True
-2978,Other,Other,True
-18391,Customer service,Product quality,False
-2579,Product quality,Customer service,False
-18069,Customer service,Customer service,True
-19829,Customer service,Customer service,True
+row,expected,predicted,match,topic_covered
+7658,Delivery and logistics,Product quality,False,False
+5984,Product quality,Delivery and logistics,False,False
+32943,Product quality,Other,False,False
+99468,Customer service,Customer service,True,True
+34932,Delivery and logistics,Delivery and logistics,True,True
+1391,Product quality,Product quality,True,True
+16910,Other,Other,True,True
+3200,Product quality,Product quality,True,True
+5369,Delivery and logistics,Delivery and logistics,True,True
+14614,Delivery and logistics,Delivery and logistics,True,True
+36667,Delivery and logistics,Delivery and logistics,True,True
+111412,Other,Other,True,True
+16797,Delivery and logistics,Delivery and logistics,True,True
+39180,Customer service,Delivery and logistics,False,True
+15549,Delivery and logistics,Delivery and logistics,True,True
+34683,Delivery and logistics,Customer service,False,False
+8354,Product quality,Product quality,True,True
+22243,Product quality,Product quality,True,True
+247,Other,Other,True,True
+33560,Returns and refunds,Returns and refunds,True,True
+116403,Other,Other,True,True
+7560,Product quality,Product quality,True,True
+20226,Product quality,Other,False,False
+106112,Customer service,Customer service,True,True
+23477,Delivery and logistics,Delivery and logistics,True,True
+11977,Other,Other,True,True
+8815,Customer service,Customer service,True,True
+38762,Delivery and logistics,Delivery and logistics,True,True
+2233,Delivery and logistics,Delivery and logistics,True,True
+31967,Other,Other,True,True
+115460,Product quality,Other,False,False
+15419,Delivery and logistics,Delivery and logistics,True,True
+22487,Customer service,Customer service,True,True
+86138,Delivery and logistics,Other,False,False
+15118,Delivery and logistics,Other,False,False
+5606,Customer service,Customer service,True,True

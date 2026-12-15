@@ -1,112 +1,116 @@
 # Customer Feedback Intelligence System
 
-**Technical report · Vidhya 2026–2027 · Assignment 2**
+**Vidhya 2026–2027 · Assignment 2 · Technical report**
 
-## From customer reviews to an investigation queue
+## Finding complaints across unfamiliar retailers
 
-An e-commerce team needs to find recurring complaints among thousands of comments. A single average rating hides what went wrong. Review desk assigns each review a sentiment, a primary topic and a score. A team member can select a complaint category, inspect the underlying comments and export a filtered list for follow-up.
+A retailer needs to find recurring problems among thousands of reviews. A star average cannot identify whether the team should investigate shipping, product defects or support. Review desk predicts sentiment, assigns business topics and flags uncertain cases for inspection. The primary benchmark asks how well the system works for companies unseen during training.
 
-![Running dashboard with illustrative feedback](dashboard.png)
+![Working application with 30 illustrative reviews](dashboard.png)
 
-**Example decision.** In the illustrative batch, 4 of 10 predicted complaints concern delivery. The team could compare promised and actual arrival dates for those orders. The denominator is ten negative predictions, not all 24 reviews. These examples demonstrate the interface and do not estimate a retailer's complaint rate.
+**From an alert to a decision.** In this example, 4 of 10 predicted negatives concern delivery. A team member can inspect the four rows, search for package problems and export matching comments. The next check would compare arrival dates against delivery commitments. These comments demonstrate the workflow and do not estimate complaint prevalence.
 
 ### Architecture
 
-1. **Training** · Kaggle archive → checksum and cleaning → stratified partitions → training-only TF-IDF → model comparison → validation selection → held-out evaluation and compressed model.
-2. **Inference** · Browser form or CSV → Flask validation → shared text normalization → sentiment model and independent category rules → JSON with predictions, scores and matching phrases.
-3. **Investigation** · Browser aggregates the current batch, ranks complaint categories and supports search, filtering, pagination and CSV export. Chart totals stay fixed while filters change the table.
+1. **Offline training** · Verified archive → normalized text and proxy labels → company split → training-only TF-IDF → validation selection → compressed model and evaluation files.
+2. **Local inference** · A Flask endpoint validates one review or a CSV. A linear classifier scores the text. A separate rules module finds topics and decides which reviews need inspection.
+3. **Browser analysis** · JavaScript groups results by sentiment and primary topic. Filters affect the table and CSV export. The main charts retain the batch totals.
 
-The local app requires no hosted inference or API key. It loads a compressed vocabulary, inverse document frequencies and linear weights without deserializing executable Python objects. The selected model reached **81.16% accuracy and 0.625 macro F1** on 4,527 test reviews.
+**Main finding.** The original clothing model reached 81.16% accuracy on a clothing test set. On this new benchmark it reached only 56.95%. The revised model reached **73.94% accuracy and 0.684 macro F1** on those same 8,764 reviews. The benchmark change is essential to interpreting the improvement.
 
-## Dataset and exploratory analysis
+## Data selection, cleaning and exploration
 
-The public [Women's E-Commerce Clothing Reviews](https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews) dataset contains 23,486 rows. The rating supplies a proxy label. One or two stars mean negative, three neutral and four or five positive. A three-star review can describe mixed feelings. The labels measure agreement with ratings, not independently annotated emotion.
+The [original apparel data](https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews) contained 22,641 nonblank comments. Only 75 mentioned delivery, shipping or a courier. Just 22 mentioned customer service, customer support or customer care. These are case-insensitive keyword checks, not annotations. The revised retail training partition contains 8,072 and 3,373 such mentions respectively.
 
-**Audit.** There were 845 blank review texts, 3,810 missing titles and 14 missing values in each of three merchandise hierarchy fields. The title and hierarchy are unused. No ratings were missing or outside 1–5. There were no exact duplicate full rows. Unicode normalization, case folding, whitespace cleanup and punctuation-insensitive text keys exposed eight extra copies. No key had contradictory ratings. The pipeline drops an entire conflicting group if encountered and otherwise keeps one row per key. This left **22,633 reviews**.
+The [UK Trustpilot collection](https://www.kaggle.com/datasets/jerassy/trustpilot-reviews-123k) contains 123,181 reviews. Eight sectors contributed 45,528 records covering shopping, beauty, home, electronics, pets, food, sports and hobbies. These sectors also contain services. The dataset does not represent a single retailer's natural rating distribution.
 
-| Partition | Negative | Neutral | Positive | Total |
-| --- | ---: | ---: | ---: | ---: |
-| Train | 1,516 | 1,806 | 11,162 | 14,484 |
-| Validation | 379 | 452 | 2,791 | 3,622 |
-| Test | 474 | 565 | 3,488 | 4,527 |
-| All | 2,369 | 2,823 | 17,441 | 22,633 |
+**Audit.** The four required fields had no missing values or invalid ratings. Unicode normalization, case folding and whitespace cleanup found two repeated text instances. After masking obvious star expressions, numbers, URLs and email patterns, two reviews lacked usable tokens. Deduplication by token sequence removed 239 rows in conflicting-rating groups and four further copies. This left 45,283 reviews across 631 normalized company domains. The program uses review bodies only. Ratings of 1–2 mean negative, 3 neutral and 4–5 positive.
 
-![Training partition frequencies and lengths](../results/training.png)
+| Retail partition | Companies | Negative | Neutral | Positive | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Train | 403 | 10,375 | 5,109 | 13,925 | 29,409 |
+| Validation | 101 | 2,375 | 1,286 | 3,449 | 7,110 |
+| Test | 127 | 2,956 | 1,487 | 4,321 | 8,764 |
 
-Training reviews average **59.3 words**, with a median of 58 and an interquartile range of 35–87. Only 236 contain ten or fewer words. Treat brief messages cautiously. Frequent words count occurrences after removing English stop words and tokens shorter than three letters for these charts only. “Dress” dominates both lists. “Fabric” occurs 440 times and “fit” 433 times in negative reviews. These suggest topics to inspect. Word counts alone cannot establish why customers were unhappy.
+![Retail training data only](../results/training.png)
+
+Training reviews have a median of 49 words and a mean of 60.5. Negatives average 75.6 words versus 48.2 for positives. After stop-word filtering for the charts only, “order” occurs 3,851 times and “delivery” 3,538 times in negative reviews. These counts suggest topics to investigate, not causes.
 
 ## Feature engineering and model selection
 
-**Leakage prevention.** After deduplication, a stratified split reserves 20% for testing. A second stratified split reserves 20% of the remainder for validation, both with seed 42. Only review text enters the model. Ratings, recommendations, IDs, age, title and feedback votes never enter the vocabulary. Related items or paraphrases may still appear across partitions. The test measures new review text from the same source.
+**Leakage controls.** Two grouped splits with seed 42 reserve 20% of domains for testing and 20% of remaining domains for validation. No company domain or normalized text key crosses partitions. The expanded training set adds 77,285 examples from the other 14 sectors after excluding retail companies and matching text. It contains 106,694 reviews from 1,452 domains. Titles, company labels, dates, sectors and ratings never enter the classifier. Paraphrases or related brands can still cross boundaries.
 
-**Representation.** Word unigrams capture terms such as “itchy”. Adjacent bigrams preserve phrases such as “not good”. The tokenizer retains internal apostrophes and does not remove negation. Sublinear term frequency reduces repetition effects. Inverse document frequency downweights ubiquitous terms, and L2 normalization limits length effects. Retaining features present in at least five and at most 98% of training documents yielded 24,737 features. All candidates share this training-only vocabulary and weighting.
+**Features.** Word unigrams encode terms like “broken” and adjacent bigrams capture phrases such as “never arrived”. The tokenizer retains internal apostrophes and negation. Log-scaled term frequencies reduce repetition effects. IDF downweights common terms and L2 normalization controls document length. Training-only vocabulary limits of five documents minimum and 98% maximum retained 54,011 retail features and 161,446 multi-sector features.
 
-**Comparison.** Complement Naive Bayes estimates word weights from the other classes, which helps when positives dominate. Smoothing uses α = 0.3. Logistic regression learns discriminative weights with C = 5. A second fit uses inverse-frequency class weights to counter majority bias. The constant baseline always predicts the most common training label.
+**Candidates.** Complement Naive Bayes uses smoothing α = 0.3. Logistic regression uses C = 5. Linear support vector machines use C = 0.5 and inverse-frequency class weights. The SVMs test a neutral margin adjustment from 0 to 0.4 in steps of 0.1. Both selected +0.3 on validation. Adding this value to the neutral decision score makes the classifier more willing to recognize the smallest class. A single temperature chosen by validation log loss (0.75) rescales the winning model's scores before softmax without changing their order.
 
-| Model | Validation macro F1 | Test accuracy | Macro precision | Macro recall | Macro F1 | Weighted F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Majority | — | .7705 | .2568 | .3333 | .2901 | .6706 |
-| Complement NB | .6375 | .8116 | .6095 | .6441 | .6246 | .8200 |
-| Logistic regression | .6096 | .8255 | .6402 | .5620 | .5907 | .8067 |
-| Balanced logistic | .6254 | .8069 | .6054 | .6282 | .6156 | .8138 |
+| Model | Validation macro F1 | Test accuracy | Macro precision | Macro recall | Macro F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Majority | — | .4930 | .1643 | .3333 | .2202 |
+| Frozen apparel model | — | .5695 | .5054 | .5016 | .4916 |
+| Retail Complement NB | .6181 | .7545 | .6619 | .6372 | .6215 |
+| Retail logistic regression | .6606 | .7571 | .6649 | .6570 | .6551 |
+| Retail SVM | .6845 | .7340 | .6760 | .6792 | .6740 |
+| Multi-sector SVM | .6975 | .7394 | .6882 | .6920 | .6843 |
 
-**Selection.** Macro F1 averages the three class F1 scores equally. This makes missing a minority class expensive even when 77% of reviews are positive. Complement NB won on validation macro F1 and was frozen before testing. No candidate was refit on validation or test data. Ordinary logistic regression had the highest test accuracy but found only 207 of 474 negatives, versus 278 with Complement NB.
+**Selection.** Macro F1 gives each class equal weight. The multi-sector SVM won on validation before test scoring. Logistic regression achieved higher test accuracy but recognized only 400 of 1,487 neutral reviews versus 793. The expanded SVM gained 0.010 macro F1 over the retail SVM. The bigger improvement came from moving beyond apparel.
 
-### Selected model on the held-out test set
+### Selected model on unseen companies
 
 | Class | Precision | Recall | F1 | Support |
 | --- | ---: | ---: | ---: | ---: |
-| Negative | .4903 | .5865 | .5341 | 474 |
-| Neutral | .3898 | .4442 | .4152 | 565 |
-| Positive | .9484 | .9017 | .9245 | 3,488 |
+| Negative | .7898 | .7168 | .7516 | 2,956 |
+| Neutral | .3737 | .5333 | .4395 | 1,487 |
+| Positive | .9012 | .8257 | .8618 | 4,321 |
 
-Among 567 predicted negatives, only 278 had one or two stars. Manual inspection matters before acting on alerts. The app applies softmax to the class scores and displays the maximum. Scores below 50% receive a visual flag. This threshold is a review aid, with no claim of calibration. Inputs with no recognized features receive “Unscored”. All test rows were scoreable and the exported model reproduced the classifier's test decisions.
+Negative precision improved from 49.5% to 79.0%, but the new model caught one fewer negative than the original (2,119 versus 2,120). If missing complaints matters most, retail Complement NB merits consideration. It found 2,607 negatives but recognized only 233 neutral cases.
 
 ## Confusion matrices and error analysis
 
-Cells show review counts. Darker shading indicates a larger share of the actual class in each row. The selected model missed **314 of 565 neutral reviews**. Of these, 180 went to negative and 134 to positive.
+Rows are actual star-derived classes. Columns are predictions. Darker cells indicate larger fractions of the row. The original model abstained on five positive examples. Those count as errors and appear separately in the evaluation JSON. The selected model scored all test rows.
 
-![Test confusion matrices for all four approaches](../results/confusion.png)
+![Six comparisons on the same test set](../results/confusion.png)
 
-### Six individual mistakes
+### Six mistakes from the held-out set
 
-These are paraphrases of held-out errors, identified by zero-based source row in the verified CSV. Explanations are plausible interpretations of the wording. They are not causal attributions.
+These examples paraphrase actual errors by zero-based source CSV row. Explanations are hypotheses based on wording.
 
 | Row | Stars → prediction | Interpretation |
 | --- | --- | --- |
-| 9792 | 4 → Neutral | Softness earned praise, but the customer returned the sweater over fit. Opposing cues can cancel each other. |
-| 5737 | 2 → Neutral | The reviewer liked the design but disliked the oversized shape. The opening praise dilutes the later complaint. |
-| 22459 | 3 → Negative | A lightweight garment fell short of expectations for a coat. Strong disappointment outweighs a compliment about fit. |
-| 22114 | 3 → Positive | The writer loved the jeans but advised sizing up. The enthusiastic opening obscures the sizing caveat. |
-| 18417 | 5 → Negative | A damaged sleeve was repaired successfully. Defect words remain prominent even after the problem is resolved. |
-| 14001 | 2 → Positive | Praise for design, comfort and drape precedes one decisive complaint about transparency. Local phrases miss the final veto. |
+| 65 | 5 → Neutral | A customer appreciates avoiding a shop visit. Indirect praise is harder to recognize than a direct compliment. |
+| 78 | 4 → Negative | The text describes a delayed refund despite four stars. The rating itself may be a poor proxy here. |
+| 98 | 3 → Positive | A customer struggles to contact the seller. Unusual spelling and indirect wording obscure the complaint. |
+| 120 | 2 → Positive | Initial praise precedes a decline in service. A short phrase model can miss the reversal in time. |
+| 283 | 3 → Negative | Repeated login failures dominate the wording even though the customer ultimately regained access. |
+| 294 | 2 → Neutral | Slow delivery and failed tracking appear as a factual account without strongly emotional language. |
 
-A useful next experiment would label mixed sentiment explicitly and compare clause-level predictions on a new validation set. Keeping the original test set out of tuning is essential.
+### Transfer check on a separate collection
 
-## Category routing and operational limits
+The [Amazon Trustpilot archive](https://www.kaggle.com/datasets/nguyentuongquang/review-and-rating-for-amazon) contains 12,948 reviews. The US and GB filter retained 10,562 rows. Removing eight conflicting rows, 13 duplicate copies and eight overlapping keys left 10,533. The frozen apparel model reached 70.01% accuracy and 0.525 macro F1. The revised model reached **86.82% and 0.697**. Only 470 reviews were neutral and neutral F1 was 0.267. This test uses the same review platform and a different class mix. It cannot establish performance on unrelated sources.
 
-The dataset lacks labels for the six business topics. Transparent keyword rules allow inspection without pretending that star ratings supervise routing. Text is normalized before matching whole words and phrases. A specific phrase outranks a general mention. Among tied topics the largest number of distinct matching cues wins, then the order below. The interface exposes up to three cues. No match routes to Other.
+## Business routing and practical limits
 
-| Priority | Topic | Representative signals |
-| --- | --- | --- |
-| 1 | Returns and refunds | Exchange, refund, return label |
-| 2 | Delivery and logistics | Courier, delivery, missing package |
-| 3 | Customer service | Help desk, customer support, staff |
-| 4 | Pricing | Overpriced, discount, bargain |
-| 5 | Product quality | Torn, poor quality, sizing, fabric |
-| 6 | Other | No matched cue |
+No official labels exist for the requested business topics. Whole-word and phrase rules make routing inspectable. Specific cues outrank general mentions. More distinct cues break ties, then the order below. The first topic contributes to chart totals. Additional matches remain visible in review details and exported data.
 
-**Category check.** A separate, AI-assisted review of 22 source rows assigned one reference topic per row before comparing the rules. Keyword searches deliberately included short examples and multi-topic cases. The rules agreed on **17 of 22**. This small, purposive check has no independent human adjudication and cannot estimate population accuracy. The reference and predicted labels are available in [categories.csv](../results/categories.csv).
+| Topic | Representative signals |
+| --- | --- |
+| Returns and refunds | Refund, exchange, money back |
+| Delivery and logistics | Courier, tracking, missing package |
+| Customer service | Help desk, agent, customer care |
+| Pricing | Discount, expensive, value for money |
+| Product quality | Broken, faulty, sizing, stitching |
+| Other | No matched cue |
 
-Two sizing complaints also mentioned shipping costs (10460 and 21436). Shipping won both. A size exchange went to quality (12230). A successful service recovery went to quality (18391), while a repeated defect went to service (2579). A stronger evaluation would use independent reviewers and allow multiple categories before estimating category precision and recall.
+**Category check.** A fixed sample of 36 retail reviews of 55–145 characters (seed 314) received AI-assisted primary topic labels. The rules matched 27 primary topics and included the expected topic among all matches for 28. The [row-level results](../results/categories.csv) are a development audit. The rules were developed with visibility into examples. The small sample lacks a primary pricing label and independent adjudication. It cannot establish general category accuracy.
 
-### Verification and limits
+**Review queue.** Unknown vocabulary, a score below 70% or a complaint phrase in a non-negative review triggers inspection. This catches the mixed delivery example even though the model predicts neutral. The queue flagged **4,467 of 8,764** test reviews. Among the remaining 4,297 reviews, 3,943 matched the rating. The 91.76% agreement in this subset comes at the cost of reviewing half the batch. The score is a model estimate, not a guarantee.
 
-- The test suite covers normalization, duplicate conflicts, split integrity, feature isolation, exported metadata, all topics, unknown words, CSV quoting and upload limits. Browser checks exercised prediction, import, complaint filtering, pagination and CSV download.
-- The model is English and apparel specific. The routing rules handle shipping and support, but sentiment quality on those topics has no separate benchmark. Short reviews, sarcasm and changing vocabulary require manual checks.
-- Imported rows are counted as supplied, including repeated feedback. Blank rows are skipped. The app has no persistent customer database or authentication. It is intended for local use with non-sensitive input.
-- Further work should measure performance on independently labeled reviews from another retailer, calibrate class scores on fresh validation data and compare multi-label topic routing.
+### Verification and next steps
+
+- The offline tests cover data isolation, duplicate conflicts, score handling, topic routing, review flags, CSV validation and file limits. Browser checks cover the evidence table, prediction, queue, upload, filters, pagination and download.
+- Local inference avoids sending feedback to external APIs. The app is intended for non-sensitive reviews on localhost. Matching and masking do not guarantee anonymization.
+- English word features can miss sarcasm, misspellings and changes of opinion. Geographic filters do not guarantee English. Further work should label mixed sentiment and multiple topics independently and estimate review workload on another retailer's data before deployment.
 
 ### References and development disclosure
 
-The assignment brief defines the task and supplies the mixed delivery example. The source dataset is linked on the data page. The implementation uses [scikit-learn](https://scikit-learn.org/stable/), [pandas](https://pandas.pydata.org/), [NumPy](https://numpy.org/), [Matplotlib](https://matplotlib.org/) and [Flask](https://flask.palletsprojects.com/). No third-party project template was copied. An AI coding assistant produced the implementation, tests, analysis, documentation and demo workflow. The recording uses synthetic narration. Model metrics were computed by running the training pipeline.
+The assignment brief defines the task and supplies the delivery example. Source datasets are linked above. Libraries include [scikit-learn](https://scikit-learn.org/stable/), [SciPy](https://scipy.org/), [pandas](https://pandas.pydata.org/), [NumPy](https://numpy.org/), [Matplotlib](https://matplotlib.org/) and [Flask](https://flask.palletsprojects.com/). The student selected the project and directed the reevaluation of data and performance. AI assistance supported architecture, implementation, experiments, documentation and preparation of the silent demo. The student chose to record the explanation personally.

@@ -2,22 +2,33 @@
 
 const $ = id => document.getElementById(id);
 const categories = Array.from($("category").options).slice(1).map(o => o.value);
-const colors = {Positive:"var(--green)", Neutral:"var(--gold)", Negative:"var(--red)", Unscored:"#8391a9"};
+const colors = {
+  Positive: "var(--green)",
+  Neutral: "var(--gold)",
+  Negative: "var(--red)",
+  Unscored: "#8391a9"
+};
 const pageSize = 10;
-let batch = [], filtered = [], page = 0, selection;
+let batch = [],
+  filtered = [],
+  page = 0,
+  selection;
 const percent = x => (100 * x).toFixed(1) + "%";
 const score = row => row.score === null ? "—" : percent(row.score);
+
 function node(tag, text, className) {
   const item = document.createElement(tag);
   if (text !== undefined) item.textContent = text;
   if (className) item.className = className;
   return item;
 }
+
 function badge(row) {
   return node("span", row.sentiment, "badge " + row.sentiment);
 }
 
 function overview() {
+  $("queue").textContent = "⚑ Needs review (" + batch.filter(r => r.needs_review).length + ")";
   $("total").textContent = batch.length.toLocaleString("en-US");
   $("legend").replaceChildren();
   let offset = 0;
@@ -29,7 +40,7 @@ function overview() {
     if (n) {
       const gap = Math.min(.003, portion / 4, (1 - portion) / 4);
       segments.push(color + " " + offset + "turn " + (offset + portion - gap) + "turn",
-                    "white " + (offset + portion - gap) + "turn " + (offset + portion) + "turn");
+        "white " + (offset + portion - gap) + "turn " + (offset + portion) + "turn");
       offset += portion;
     }
     const button = node("button");
@@ -58,27 +69,31 @@ function overview() {
     $("bars").append(button);
   }
   const ties = ranked.filter(([, n]) => n === top).length;
-  $("summary").textContent = !top ? "No negative reviews in this batch."
-    : ties > 1 ? ties + " categories share the lead with " + top + " negative reviews each."
-    : leader + " accounts for " + top + " of " + negative.length +
-      " negative reviews (" + percent(top / negative.length) + ").";
+  $("summary").textContent = !top ? "No negative reviews in this batch." :
+    ties > 1 ? ties + " categories share the lead with " + top + " negative reviews each." :
+    leader + " accounts for " + top + " of " + negative.length +
+    " negative reviews (" + percent(top / negative.length) + ").";
   $("drill").hidden = !top;
   $("drill").onclick = () => drill("Negative", ties === 1 ? leader : "");
 }
 
 function drill(sentiment = "", category = "", scroll = true) {
+  $("queue").setAttribute("aria-pressed", "false");
   $("query").value = "";
   $("sentiment").value = sentiment;
   $("category").value = category;
   filter();
-  if (scroll) document.querySelector(".reviews").scrollIntoView({behavior:"smooth"});
+  if (scroll) document.querySelector(".reviews").scrollIntoView({
+    behavior: "smooth"
+  });
 }
 
 function filter() {
   const search = $("query").value.trim().toLowerCase();
-  filtered = batch.filter(r => (!$("sentiment").value || r.sentiment === $("sentiment").value)
-    && (!$("category").value || r.category === $("category").value)
-    && r.text.toLowerCase().includes(search));
+  filtered = batch.filter(r => (!$("sentiment").value || r.sentiment === $("sentiment").value) &&
+    ($("queue").getAttribute("aria-pressed") === "false" || r.needs_review) &&
+    (!$("category").value || r.category === $("category").value) &&
+    r.text.toLowerCase().includes(search));
   page = 0;
   table();
 }
@@ -92,10 +107,11 @@ function table() {
     const tr = node("tr");
     const text = node("button", row.text, "plain");
     text.onclick = () => detail(row, false);
-    const td = node("td"), label = node("td");
+    const td = node("td"),
+      label = node("td");
     td.append(text);
     label.append(badge(row));
-    const low = row.score !== null && row.score < .5;
+    const low = row.needs_review;
     tr.append(td, label, node("td", row.category), node("td", score(row) + (low ? " ⚑" : ""), low ? "low" : ""));
     $("rows").append(tr);
   }
@@ -105,10 +121,20 @@ function table() {
   $("next").disabled = start + pageSize >= filtered.length;
   $("export").disabled = !filtered.length;
 }
-for (const field of ["query","sentiment","category"]) $(field).oninput = filter;
+for (const field of ["query", "sentiment", "category"]) $(field).oninput = filter;
 $("clear").onclick = () => drill("", "", false);
-$("prev").onclick = () => { page--; table(); };
-$("next").onclick = () => { page++; table(); };
+$("queue").onclick = () => {
+  $("queue").setAttribute("aria-pressed", String($("queue").getAttribute("aria-pressed") !== "true"));
+  filter();
+};
+$("prev").onclick = () => {
+  page--;
+  table();
+};
+$("next").onclick = () => {
+  page++;
+  table();
+};
 
 function exportCsv() {
   function quote(value) {
@@ -116,11 +142,13 @@ function exportCsv() {
     const safe = /^\s*[=+@\-\t\r]/.test(value) ? "'" + value : value;
     return '"' + safe.replaceAll('"', '""') + '"';
   }
-  const lines = filtered.map(r => [r.text, r.sentiment, r.category, String(r.score ?? ""), r.cues.join("; ")]
+  const lines = filtered.map(r => [r.text, r.sentiment, r.category, String(r.score ?? ""), r.cues.join("; "), r.topics.slice(1).join("; "), r.review_reason]
     .map(quote).join(","));
-  lines.unshift("review,sentiment,category,model_score,category_matches");
+  lines.unshift("review,sentiment,category,model_score,category_matches,secondary_topics,review_reason");
   const link = node("a");
-  link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"}));
+  link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8"
+  }));
   link.download = "review-results.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -128,11 +156,12 @@ function exportCsv() {
 $("export").onclick = exportCsv;
 
 function modal(panel, title) {
-  for (const id of ["entry","detail","method"]) $(id).hidden = panel !== id;
+  for (const id of ["entry", "detail", "method"]) $(id).hidden = panel !== id;
   $("title").textContent = title;
   $("error").hidden = true;
   if (!$("modal").open) $("modal").showModal();
 }
+
 function form(single) {
   $("entry").reset();
   $("one").hidden = $("review").disabled = !single;
@@ -143,18 +172,19 @@ function form(single) {
   modal("entry", single ? "Analyze a review" : "Import reviews");
   if (single) $("review").focus();
 }
+
 function detail(row, add) {
   selection = row;
   $("quote").textContent = row.text;
   $("prediction").replaceChildren(badge(row), "  " + row.category + " · " + score(row));
   $("reason").textContent = row.cues.length ? "Category matches “" + row.cues.join("”, “") + "”." :
     "No category keywords matched.";
-  $("caution").textContent = row.score === null ? "No known words. Try a longer English review." :
-    (row.score < .5 ? "Low score. Check the wording manually. " : "") + "The model score is uncalibrated.";
+  if (row.topics.length > 1) $("reason").textContent += " Also mentions " + row.topics.slice(1).join(", ") + ".";
+  $("caution").textContent = row.review_reason || "Check the original wording before taking action.";
   $("add").hidden = $("again").hidden = !add;
   modal("detail", "Review details");
 }
-$("about").onclick = () => modal("method", "Model details");
+$("about").onclick = () => modal("method", "Model performance");
 $("close").onclick = () => $("modal").close();
 $("again").onclick = $("single").onclick = () => form(true);
 $("bulk").onclick = () => form(false);
@@ -172,7 +202,10 @@ function setBatch(rows, name, skipped = 0, isSample = false) {
   drill("", "", false);
 }
 async function analyze(data) {
-  const response = await fetch("/analyze", {method:"POST", body:data});
+  const response = await fetch("/analyze", {
+    method: "POST",
+    body: data
+  });
   const result = await response.json();
   if (!response.ok) throw Error(result.error);
   return result;
