@@ -1,4 +1,4 @@
-"""Fine-tune DistilRoBERTa and compare with the frozen SVM on identical rows."""
+"""Fine-tune a retail sentiment model and compare with the frozen SVM."""
 
 import argparse
 import hashlib
@@ -23,8 +23,16 @@ from feedback.dataset import prepare, source, split, training_pool
 from feedback.sentiment import LABELS, ROOT, Sentiment, model_text
 from train import evaluate
 
-BASE = "distilbert/distilroberta-base"
-REVISION = "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b"
+MODELS = {
+    "distilroberta": (
+        "distilbert/distilroberta-base",
+        "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+    ),
+    "deberta": (
+        "microsoft/deberta-v3-small",
+        "a36c739020e01763fe789b4b85e2df55d6180012",
+    ),
+}
 PARTITIONS = {
     "train": "9ac657814b47c79518e554f1dacf3c377b85db0883e6c0d39bab1b9f19116f90",
     "validation": "31a251ba08417d33d6054435ec4e9f865dea680e0f70a9765aae584b606d7cce",
@@ -137,31 +145,36 @@ def run(args):
     epochs = args.epochs or (1 if args.mode == "smoke" else 2 if small else 3)
     size = args.batch_size or (16 if device.type == "cuda" else 4)
     length = 64 if small else 192
-    path = ROOT / "runs" / args.mode
+    base, commit = MODELS[args.model]
+    is_deberta = args.model == "deberta"
+    run_dir = f"deberta-{args.mode}" if is_deberta else args.mode
+    path = ROOT / "runs" / run_dir
     path.mkdir(parents=True, exist_ok=True)
     print(
         "Device", device, "mode", args.mode, "batch", size, "epochs", epochs, flush=True
     )
     train, val, test = load_data(args.mode)
     print("Training", len(train), "validation", len(val), flush=True)
-    src = args.local_model or BASE
-    revision = {} if args.local_model else {"revision": REVISION}
-    tokenizer = AutoTokenizer.from_pretrained(src, **revision)
+    src = args.local_model or base
+    revision = {} if args.local_model else {"revision": commit}
+    tokenizer = AutoTokenizer.from_pretrained(src, use_fast=not is_deberta, **revision)
     model = AutoModelForSequenceClassification.from_pretrained(
         src,
         num_labels=3,
         id2label=dict(enumerate(LABELS)),
         label2id={k: i for i, k in enumerate(LABELS)},
-        use_safetensors=True,
+        # Microsoft's pinned base is a PyTorch state dict. Save trained weights as safetensors.
+        use_safetensors=None if is_deberta else True,
+        weights_only=True,
         **revision,
     ).to(device)
     training = Examples(train, tokenizer, length)
     validation = Examples(val, tokenizer, length)
     if args.mode == "smoke":
         # Small CPU memory footprint. Exercise a real encoder block and the classifier.
-        for p in model.roberta.parameters():
+        for p in model.base_model.parameters():
             p.requires_grad_(False)
-        for p in model.roberta.encoder.layer[-1].parameters():
+        for p in model.base_model.encoder.layer[-1].parameters():
             p.requires_grad_(True)
     optimizer = torch.optim.AdamW(
         (p for p in model.parameters() if p.requires_grad),
@@ -237,8 +250,8 @@ def run(args):
     ).to(device)
     report = {
         "mode": args.mode,
-        "base": BASE,
-        "revision": REVISION,
+        "base": base,
+        "revision": commit,
         "seed": 42,
         "device": str(device),
         "train_rows": len(train),
@@ -292,6 +305,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=list(MODELS), default="distilroberta")
     parser.add_argument(
         "--mode", choices=["retail", "expanded", "smoke", "pilot"], default="retail"
     )
