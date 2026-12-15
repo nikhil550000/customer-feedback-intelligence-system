@@ -6,7 +6,13 @@
 
 ![Dashboard with illustrative feedback, complaint breakdown and review queue](docs/dashboard.png)
 
-## Does the new model generalize?
+## DistilRoBERTa comparison
+
+On the same 8,764 reviews from 127 unseen companies, the fine-tuned transformer reached **79.88% accuracy and 0.7405 macro F1**. The dashboard SVM reached **73.94% and 0.6843**. The transformer correctly classified 521 more reviews. The dashboard still runs the bundled SVM locally.
+
+[Comparison and confusion matrices](docs/transformer-comparison.md) · [GPU notebook](https://colab.research.google.com/github/nikhil550000/customer-feedback-intelligence-system/blob/main/retail_finetuning.ipynb) · [Recorded metrics](results/distilroberta.json)
+
+## How does the dashboard SVM generalize?
 
 The original apparel classifier achieved 81.16% accuracy on clothing reviews, but its vocabulary transferred poorly to service and delivery complaints. The revised evaluation holds out entire companies. **Both versions scored the same reviews** in each comparison.
 
@@ -21,7 +27,7 @@ A multi-sector linear support vector machine won on validation macro F1. Retail 
 
 ## Run locally
 
-The trained model is included. No key, cloud account or training download is needed for inference. Use Python 3.13, tested on Windows.
+The trained SVM is included. No key, cloud account or training download is needed for dashboard inference. Use Python 3.13, tested on Windows.
 
 ```bash
 git clone https://github.com/nikhil550000/customer-feedback-intelligence-system.git
